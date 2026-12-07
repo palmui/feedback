@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeConsentSelection,parseConsentSelection,serializeConsentSelection,checklistProgress,toggleChecklistItem,toggleTimelineKey,groupTimelineEvents,tourIndex,tourPosition,tourPadding,notificationCount,createRouteProgressController} from '../dist/index.js';
+test('consent restores required categories, ignores removed IDs, respects policy version and malformed storage',()=>{
+ const categories=[{id:'necessary',label:'Necessary',required:true},{id:'analytics',label:'Analytics'},{id:'ads',label:'Ads'}];
+ assert.deepEqual(normalizeConsentSelection(categories,['analytics','unknown','analytics']),['necessary','analytics']);
+ const stored=serializeConsentSelection(2,['analytics','unknown']);
+ assert.deepEqual(parseConsentSelection(stored,2,categories),['necessary','analytics']);
+ assert.equal(parseConsentSelection(stored,3,categories),null);
+ assert.equal(parseConsentSelection('{"version":2,"value":[1]}',2,categories),null);
+ assert.equal(parseConsentSelection('invalid',2,categories),null);
+});
+test('checklist counts required tasks only and preserves externally completed IDs',()=>{
+ const items=[{id:'a',title:'A',done:true},{id:'b',title:'B',description:'Details'},{id:'c',title:'C',optional:true}];
+ const state=checklistProgress(items,['c','other']);
+ assert.equal(state.count,1);assert.equal(state.total,2);assert.equal(state.firstIncomplete,'b');assert.equal(state.complete,false);
+ assert.equal(checklistProgress(items,toggleChecklistItem(['c','other'],'b',true)).complete,true);
+ assert.deepEqual(toggleTimelineKey(['a','b'],'a'),['b']);
+});
+test('timeline grouping uses civil dates in explicit time zones and retains order',()=>{
+ const items=[{id:'a',title:'A',date:'2026-07-16T00:15:00Z'},{id:'b',title:'B',date:'2026-07-16T04:30:00Z'},{id:'c',title:'C',date:'invalid'}];
+ const groups=[...groupTimelineEvents(items,{locale:'en',timeZone:'America/New_York',groupByDay:true,now:'2026-07-16T12:00:00Z'}).values()];
+ assert.deepEqual(groups.map(g=>g.entries.map(e=>e.item.id)),[['a'],['b'],['c']]);
+ assert.equal(groups[0].label,'yesterday');assert.equal(groups[1].label,'today');assert.equal(groups[2].entries[0].date,null);
+ assert.equal(groupTimelineEvents(items,{locale:'en',timeZone:'UTC'}).size,1);
+});
+test('tour geometry clamps to viewport, flips above a target and rejects invisible bounds',()=>{
+ assert.equal(tourIndex(0,0),-1);assert.equal(tourIndex(NaN,3),0);assert.equal(tourIndex(8,3),2);
+ assert.equal(tourPadding(100),48);
+ const viewport={left:0,top:0,width:400,height:300},card={width:200,height:100};
+ assert.deepEqual(tourPosition({left:350,top:250,width:40,height:30},card,viewport),{x:188,y:130});
+ assert.equal(tourPosition({left:500,top:0,width:10,height:10},card,viewport),undefined);
+ assert.deepEqual(notificationCount(100,99),{unread:100,limit:99,badge:'99+'});
+ assert.equal(notificationCount(-5).badge,'0');
+});
+function clock(){
+ let now=0,id=0;const tasks=new Map();
+ return {schedule(fn,delay){const key=++id;tasks.set(key,{fn,due:now+delay});return ()=>tasks.delete(key)},
+ advance(ms){const end=now+ms;while(true){const next=[...tasks].sort((a,b)=>a[1].due-b[1].due)[0];if(!next||next[1].due>end)break;tasks.delete(next[0]);now=next[1].due;next[1].fn();}now=end;},count:()=>tasks.size};
+}
+test('route progress has no SSR timers and suppresses short loads',()=>{
+ const c=clock(),p=createRouteProgressController({active:true},c.schedule);
+ assert.equal(c.count(),0);p.connect();c.advance(100);p.finish();c.advance(500);
+ assert.deepEqual(p.getSnapshot(),{active:false,shown:false,value:100});assert.equal(c.count(),0);p.destroy();
+});
+test('route progress delays, estimates, resumes without stale hide and cleans up',()=>{
+ const c=clock(),p=createRouteProgressController({delay:100,finishDelay:200},c.schedule);
+ p.connect();p.start();c.advance(100);assert.equal(p.getSnapshot().shown,true);assert.equal(p.getSnapshot().value,8);
+ c.advance(180);assert.ok(p.getSnapshot().value>8);
+ p.configure({value:60});assert.equal(p.getSnapshot().value,60);assert.equal(c.count(),0);
+ p.finish();assert.deepEqual(p.getSnapshot(),{active:false,shown:true,value:100});c.advance(100);
+ p.start();c.advance(150);assert.equal(p.getSnapshot().shown,true);p.finish();c.advance(200);assert.equal(p.getSnapshot().shown,false);
+ p.destroy();p.destroy();assert.equal(c.count(),0);
+});

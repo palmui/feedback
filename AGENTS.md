@@ -1,0 +1,1 @@
+Keep feedback state, geometry, date grouping, consent normalization and progress timing independent of Vue. Never create browser storage access or timers during SSR. Test cleanup, timing races and calendar-day boundaries. Preserve shared token-based CSS. Do not modify the private source workspace.
