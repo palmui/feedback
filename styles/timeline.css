@@ -139,3 +139,6 @@
 @media (prefers-reduced-motion: reduce) {
   .palm-ui-timeline__trigger > svg, .palm-ui-timeline-details-enter-active, .palm-ui-timeline-details-leave-active { transition: none; }
 }
+
+/* Native bindings keep their owned controls mounted for identity and focus. */
+.palm-ui-timeline [hidden] { display: none !important; }

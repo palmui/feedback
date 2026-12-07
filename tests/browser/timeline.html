@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Timeline contracts</title></head><body><main id="host"><span id="keep">Keep</span></main>
+<script type="module">
+import {mountTimeline} from '../../dist/index.js';
+import '../../styles/index.css';
+const host=document.querySelector('#host'),events=[];
+const items=[{id:'one',title:'First',date:'2026-07-12T23:30:00Z',status:'complete',details:'Details one'},{id:'two',title:'Second',date:'2026-07-13T01:00:00Z',status:'current',details:'Details two'},{id:'bad',title:'<img src=x onerror=alert(1)>',date:'invalid',status:'upcoming'}];
+const timeline=mountTimeline(host,{items,variant:'feed',locale:'en-US',timeZone:'UTC',now:'2026-07-13T12:00:00Z',hasMore:true,onExpandedChange:keys=>events.push([...keys]),onLoadMore:()=>events.push('more')});
+window.api={timeline,items,events,mountTimeline};document.body.dataset.ready='true';
+</script></body></html>
