@@ -27,7 +27,12 @@
     "./styles.css": "./styles/index.css",
     "./feedback-components.css": "./styles/feedback-components.css",
     "./timeline.css": "./styles/timeline.css",
-    "./poll.css": "./styles/poll.css"
+    "./poll.css": "./styles/poll.css",
+    "./dialogs": {
+      "types": "./dist/dialogs.d.ts",
+      "import": "./dist/dialogs.js",
+      "default": "./dist/dialogs.js"
+    }
   },
   "sideEffects": [
     "**/*.css"
@@ -49,5 +54,13 @@
     "typescript": "5.9.3",
     "@playwright/test": "1.65.0",
     "vite": "8.3.6"
+  },
+  "peerDependencies": {
+    "@palmui/modal": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@palmui/modal": {
+      "optional": true
+    }
   }
 }

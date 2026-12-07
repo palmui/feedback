@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cookie consent contracts</title></head><body><main id="host"><span id="keep">Keep</span></main>
+<script type="module">
+import {mountCookieConsent} from '../../dist/dialogs.js';
+import '../../styles/index.css';
+import '@palmui/tokens/palm.css';
+import '@palmui/styles/index.css';
+import '@palmui/modal/styles.css';
+const host=document.querySelector('#host'),events=[],key='palm-consent-test';
+const categories=[{id:'required',label:'Required',required:true,description:'Core'},{id:'prefs',label:'Preferences'},{id:'analytics',label:'Analytics'}];
+const options={categories,position:'inline',storageKey:key,version:1,policyHref:'javascript:alert(1)',labels:{title:'Cookies',settings:'Settings',accept:'Accept all',save:'Save',close:'Close'},onDecide:value=>events.push(['decide',value]),onChange:value=>events.push(['change',value]),onSettingsChange:open=>events.push(['settings',open])};
+let consent=mountCookieConsent(host,options);
+window.api={get consent(){return consent},categories,events,key,remount(next={}){consent.destroy();consent=mountCookieConsent(host,{...options,...next});},mountCookieConsent};document.body.dataset.ready='true';
+</script></body></html>

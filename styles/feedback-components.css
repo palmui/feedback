@@ -295,3 +295,5 @@
 }
 
 .palm-ui-setup-checklist[hidden], .palm-ui-setup-checklist [hidden] { display: none !important; }
+
+.palm-ui-cookie-consent[hidden], .palm-ui-cookie-consent [hidden], .palm-ui-cookie-consent__settings [hidden] { display:none !important; }
