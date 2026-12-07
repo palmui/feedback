@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tour contracts</title></head><body>
+<button id="opener">Start</button><button id="target" style="position:absolute;left:40px;top:80px">Target</button><main id="host"><span id="keep">Keep</span></main>
+<script type="module">
+import {mountTour} from '../../dist/dialogs.js';
+import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '@palmui/modal/styles.css';import '../../styles/index.css';
+const host=document.querySelector('#host'),events=[];
+const steps=[{id:'intro',title:'Intro',description:'Welcome'},{id:'anchor',title:'Anchored',target:'#target'},{id:'missing',title:'Missing',target:'#late'}];
+const tour=mountTour(host,{steps,labels:{next:'Next',back:'Back',finish:'Finish',skip:'Skip',close:'Close',progress:'Tour progress'},onStepChange:step=>events.push(['step',step]),onOpenChange:open=>events.push(['open',open]),onFinish:()=>events.push('finish'),onSkip:()=>events.push('skip')});
+document.querySelector('#opener').onclick=()=>tour.start();
+window.api={tour,steps,events,mountTour};document.body.dataset.ready='true';
+</script></body></html>
