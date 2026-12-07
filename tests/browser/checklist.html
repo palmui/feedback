@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Checklist contracts</title></head><body><main id="host"><span id="keep">Keep</span></main>
+<script type="module">
+import {mountSetupChecklist} from '../../dist/index.js';
+import '../../styles/index.css';
+const host=document.querySelector('#host'),events=[];
+const items=[{id:'profile',title:'Profile',done:true,description:'Add a name'},{id:'team',title:'Team',description:'Invite your team',action:{label:'Invite'}},{id:'project',title:'Project',description:'Create a project',action:{label:'Create',href:'javascript:alert(1)'}},{id:'optional',title:'Optional',description:'Notifications',optional:true}];
+const checklist=mountSetupChecklist(host,{items,title:'Setup',position:'inline',onCompletedChange:keys=>events.push([...keys]),onDismissedChange:value=>events.push(['dismissed',value]),onComplete:()=>events.push('complete'),onAction:item=>events.push(item.id)});
+window.api={checklist,items,events,mountSetupChecklist};document.body.dataset.ready='true';
+</script></body></html>

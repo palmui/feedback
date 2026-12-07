@@ -293,3 +293,5 @@
   .palm-ui-notification-bell__count { border: 1px solid CanvasText; }
   .palm-ui-button.palm-ui-comment-subscription[aria-pressed="true"] { border-color: Highlight; }
 }
+
+.palm-ui-setup-checklist[hidden], .palm-ui-setup-checklist [hidden] { display: none !important; }

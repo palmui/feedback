@@ -7,3 +7,5 @@ export * from './binding.js';
 export * from './timeline-dom.js';
 export * from './poll.js';
 export * from './poll-binding.js';
+
+export * from './checklist-dom.js';
