@@ -1,0 +1,9 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Indicators</title></head><body><main id="host"><span id="keep">Keep</span></main>
+<script type="module">
+import {mountProgress,mountSpinner} from '../../dist/index.js';
+import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';
+const host=document.querySelector('#host');
+const progress=mountProgress(host,{value:35,buffer:70,showValue:true,label:'Progress'});
+const spinner=mountSpinner(host,{active:false,delay:100,label:'Loading'});
+window.api={progress,spinner};document.body.dataset.ready='true';
+</script></body></html>

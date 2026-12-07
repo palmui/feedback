@@ -13,3 +13,6 @@ export * from './checklist-dom.js';
 export * from './labels.js';
 
 export * from './tour-placement.js';
+
+export * from './indicators.js';
+export * from './indicator-dom.js';
