@@ -242,9 +242,10 @@ export function mountCommentSubscriptionButton(host: HTMLElement, initial: Nativ
   function end(event: Event) { if (event.target === glyph) glyph?.removeAttribute('data-ringing'); }
   function render(ring: boolean) {
     glyph?.removeEventListener('animationend', end);
+    // Tabler Icons v3.51.0, MIT; see THIRD_PARTY_NOTICES.md.
     glyph = svg(document, 'palm-ui-comment-subscription__icon', [
-      'M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 4h-16a4 4 0 0 0 2 -4v-3a7 7 0 0 1 4 -6',
-      'M9 18v1a3 3 0 0 0 6 0v-1',
+      'M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6',
+      'M9 17v1a3 3 0 0 0 6 0v-1',
     ], '2', 24);
     flag(glyph, 'data-ringing', ring);
     glyph.addEventListener('animationend', end);

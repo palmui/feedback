@@ -4,7 +4,8 @@ test.beforeEach(async({page})=>{
   await expect(page.locator('body')).toHaveAttribute('data-ready','true');
 });
 test('route progress delays, updates explicit values, cancels stale hide and destroys only its own nodes',async({page})=>{
-  await page.clock.install();
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   const bar=page.getByRole('progressbar',{name:'Loading'});
   await expect(bar).toHaveCount(0);
   await page.evaluate(()=>window.api.progress.start());
@@ -23,7 +24,8 @@ test('route progress delays, updates explicit values, cancels stale hide and des
   await expect(page.locator('#keep')).toHaveText('Keep');
 });
 test('notification button retains focus, counts, rolls, and cancels animation on decrease or destroy',async({page})=>{
-  await page.clock.install();
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   const bell=page.locator('.palm-ui-notification-bell');
   await expect(bell).toHaveAccessibleName('Inbox, unread: 3');
   await bell.focus();await page.keyboard.press('Enter');
