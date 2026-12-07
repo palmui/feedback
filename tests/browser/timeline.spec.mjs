@@ -3,7 +3,7 @@ test.beforeEach(async({page})=>{await page.goto('/tests/browser/timeline.html');
 test('timeline uses civil day grouping, text-safe content and semantic current status',async({page})=>{
  const root=page.locator('.palm-ui-timeline');await expect(root.locator('.palm-ui-timeline__day:visible')).toHaveText(['yesterday','today']);
  await expect(root.locator('li[aria-current="step"]')).toContainText('Second');
- await expect(root.locator('time')).toHaveCount(2);await expect(root.locator('img')).toHaveCount(0);await expect(root).toContainText('<img src=x onerror=alert(1)>');
+ await expect(root.locator('time:visible')).toHaveCount(2);await expect(root.locator('img')).toHaveCount(0);await expect(root).toContainText('<img src=x onerror=alert(1)>');
  await page.evaluate(()=>window.api.timeline.update({timeZone:'America/New_York'}));
  await expect(root.locator('.palm-ui-timeline__day:visible')).toHaveCount(1);
  await expect(root.locator('li')).toHaveCount(3);
