@@ -1,0 +1,147 @@
+.palm-ui-poll {
+  --palm-ui-poll-row-height: var(--palm-control-height);
+  --palm-ui-poll-mark-size: var(--palm-space-4);
+  --palm-ui-poll-selection-background: color-mix(in srgb, var(--palm-color-accent-text) 15%, var(--palm-color-accent-soft));
+  --palm-ui-poll-selection-mark: var(--palm-color-accent-text);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--palm-color-text-primary);
+  font: var(--palm-font-size-md)/var(--palm-font-leading-body) var(--palm-font-family-sans);
+}
+.palm-ui-poll[data-size="sm"] { --palm-ui-poll-row-height: var(--palm-control-height-sm); }
+.palm-ui-poll[data-size="lg"] { --palm-ui-poll-row-height: var(--palm-control-height-lg); }
+.palm-ui-poll[data-tone="neutral"] {
+  --palm-ui-poll-selection-background: color-mix(in srgb, var(--palm-color-border-control) 32%, var(--palm-color-bg-hover));
+  --palm-ui-poll-selection-mark: var(--palm-color-text-primary);
+}
+.palm-ui-poll__question {
+  max-inline-size: 100%;
+  margin-block-end: var(--palm-space-4);
+  padding: 0;
+  font-size: var(--palm-font-size-lg);
+  font-weight: var(--palm-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.palm-ui-poll__options, .palm-ui-poll__results {
+  display: grid;
+  gap: var(--palm-space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.palm-ui-poll__results {
+  border-radius: var(--palm-radius-control);
+}
+.palm-ui-poll__results:focus-visible, .palm-ui-poll__row:has(> .palm-ui-poll__vote:focus-visible) {
+  outline: var(--palm-control-indicator-width) solid var(--palm-color-focus);
+  outline-offset: var(--palm-control-border-width);
+}
+.palm-ui-poll__row {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr) minmax(5ch, max-content) var(--palm-ui-poll-mark-size);
+  align-items: center;
+  gap: var(--palm-space-2);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: var(--palm-ui-poll-row-height);
+  padding: var(--palm-space-2) var(--palm-space-3);
+  border: var(--palm-control-border-width) solid var(--palm-color-border-default);
+  border-radius: var(--palm-radius-control);
+  background: var(--palm-color-bg-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.palm-ui-poll__vote {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.palm-ui-poll__row:has(> .palm-ui-poll__vote:disabled) { color: var(--palm-color-text-muted); }
+.palm-ui-poll__vote:disabled { cursor: not-allowed; }
+.palm-ui-poll__vote[aria-disabled="true"]:not(:disabled) { cursor: wait; }
+.palm-ui-poll__row:has(> .palm-ui-poll__vote:active:not(:disabled, [aria-disabled="true"])) { background: var(--palm-color-bg-hover); }
+@media (hover: hover) {
+  .palm-ui-poll__row:has(> .palm-ui-poll__vote:hover:not(:disabled, [aria-disabled="true"])) { background: var(--palm-color-bg-surface-hover); }
+  .palm-ui-poll__row:has(> .palm-ui-poll__vote:hover:not(:disabled, [aria-disabled="true"])) .palm-ui-poll__indicator { border-color: var(--palm-ui-poll-selection-mark); }
+}
+.palm-ui-poll__indicator {
+  inline-size: var(--palm-ui-poll-mark-size);
+  block-size: var(--palm-ui-poll-mark-size);
+  box-sizing: border-box;
+  border: var(--palm-control-border-width) solid var(--palm-color-border-control);
+  border-radius: var(--palm-radius-full);
+}
+.palm-ui-poll__bar {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--palm-color-bg-hover);
+  transform: scaleX(var(--palm-ui-poll-share));
+  transform-origin: left center;
+  pointer-events: none;
+}
+.palm-ui-poll__bar:dir(rtl) { transform-origin: right center; }
+.palm-ui-poll__row[data-selected] .palm-ui-poll__bar { background: var(--palm-ui-poll-selection-background); }
+.palm-ui-poll__mark { grid-area: 1 / 3; display: grid; place-items: center; color: var(--palm-ui-poll-selection-mark); }
+.palm-ui-poll__percent, .palm-ui-poll__footer {
+  color: var(--palm-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.palm-ui-poll__percent { justify-self: end; white-space: nowrap; }
+.palm-ui-poll__row[data-selected] .palm-ui-poll__percent { color: var(--palm-ui-poll-selection-mark); }
+.palm-ui-poll__footer, .palm-ui-poll__message {
+  margin-block-start: var(--palm-space-1);
+  color: var(--palm-color-text-secondary);
+  font-size: var(--palm-font-size-sm);
+}
+.palm-ui-poll__message { margin: var(--palm-space-2) 0 0; }
+.palm-ui-poll__footer strong { font-weight: var(--palm-font-weight-semibold); }
+.palm-ui-poll__sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .palm-ui-poll__row { min-block-size: max(var(--palm-ui-poll-row-height), calc(var(--palm-space-8) + var(--palm-space-3))); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .palm-ui-poll[data-animate] .palm-ui-poll__bar {
+    animation: palm-ui-poll-grow var(--palm-motion-duration-emphasis) var(--palm-motion-easing-standard);
+    transition: transform var(--palm-motion-duration-normal) var(--palm-motion-easing-standard);
+  }
+  .palm-ui-poll[data-animate] .palm-ui-poll__percent {
+    --palm-ui-poll-percent-offset: var(--palm-space-2);
+    animation: palm-ui-poll-slide var(--palm-motion-duration-normal) var(--palm-motion-duration-fast) var(--palm-motion-easing-standard) both;
+  }
+  .palm-ui-poll[data-animate] .palm-ui-poll__percent:dir(rtl) { --palm-ui-poll-percent-offset: calc(-1 * var(--palm-space-2)); }
+  .palm-ui-poll[data-animate] .palm-ui-poll__footer {
+    animation: palm-ui-poll-fade var(--palm-motion-duration-normal) var(--palm-motion-duration-emphasis) var(--palm-motion-easing-standard) both;
+  }
+}
+@keyframes palm-ui-poll-grow { from { transform: scaleX(0); } }
+@keyframes palm-ui-poll-slide { from { opacity: 0; translate: var(--palm-ui-poll-percent-offset) 0; } }
+@keyframes palm-ui-poll-fade { from { opacity: 0; } }
+@media (forced-colors: active) {
+  .palm-ui-poll__indicator { border-color: ButtonText; }
+  .palm-ui-poll__row[data-selected] { border-color: Highlight; }
+  .palm-ui-poll__results:focus-visible, .palm-ui-poll__row:has(> .palm-ui-poll__vote:focus-visible) { outline-color: Highlight; }
+  .palm-ui-poll__vote { forced-color-adjust: none; }
+  .palm-ui-poll__mark { color: Highlight; }
+}

@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Poll contracts</title></head><body><main id="host"><span id="keep">Keep</span></main>
+<script type="module">
+import {mountPoll} from '../../dist/index.js';
+import '../../styles/poll.css';
+const host=document.querySelector('#host'),events=[];
+const options=[{id:'one',label:'One',votes:1},{id:'two',label:'Two',votes:1},{id:'three',label:'Three',votes:1,disabled:true}];
+const binding=mountPoll(host,{question:'Choose one',options,locale:'en',labels:{results:'Results',selected:'Your vote',total:'Total',pending:'Sending',empty:'Empty'},onChange:id=>events.push(['change',id]),onVote:id=>events.push(['vote',id])});
+window.api={binding,events,options,mountPoll};document.body.dataset.ready='true';
+</script></body></html>

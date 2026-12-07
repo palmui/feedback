@@ -1,7 +1,7 @@
 {
   "name": "@palmui/feedback",
   "version": "0.1.0",
-  "description": "Framework-independent feedback, consent, progress and timeline models and styles",
+  "description": "Framework-independent feedback, polling, consent, progress and timeline models and styles",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -26,7 +26,8 @@
     },
     "./styles.css": "./styles/index.css",
     "./feedback-components.css": "./styles/feedback-components.css",
-    "./timeline.css": "./styles/timeline.css"
+    "./timeline.css": "./styles/timeline.css",
+    "./poll.css": "./styles/poll.css"
   },
   "sideEffects": [
     "**/*.css"

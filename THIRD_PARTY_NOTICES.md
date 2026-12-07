@@ -1,6 +1,6 @@
 # Third-party notices
 
-The native CommentSubscriptionButton bell glyph uses [Tabler Icons v3.51.0](https://github.com/tabler/tabler-icons/tree/v3.51.0/icons/outline).
+The native CommentSubscriptionButton bell and Poll check glyphs use [Tabler Icons v3.51.0](https://github.com/tabler/tabler-icons/tree/v3.51.0/icons/outline).
 
 MIT License
 
