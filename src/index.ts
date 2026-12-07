@@ -2,3 +2,4 @@ export * from './types.js';
 export * from './model.js';
 export * from './timeline.js';
 export * from './route-progress.js';
+export * from './binding.js';

@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Feedback contracts</title></head><body><main id="host"><span id="keep">Keep</span></main>
+<script type="module">
+import {mountRouteProgress,mountNotificationBell,mountCommentSubscriptionButton} from '../../dist/index.js';
+import '../../styles/index.css';
+const host=document.querySelector('#host'),events=[];
+const progress=mountRouteProgress(host,{position:'inline',delay:100,finishDelay:150,value:35,label:'Loading'});
+const bell=mountNotificationBell(host,{count:3,max:5,label:'Inbox',unreadLabel:'unread',onClick:()=>events.push('bell')});
+const subscription=mountCommentSubscriptionButton(host,{label:'Subscribe',onChange:value=>events.push(value)});
+window.api={progress,bell,subscription,events};document.body.dataset.ready='true';
+</script></body></html>

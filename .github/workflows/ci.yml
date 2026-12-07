@@ -23,10 +23,12 @@ jobs:
           (cd .dependencies/core && npm install --ignore-scripts && npm pack --pack-destination "$RUNNER_TEMP")
           npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-core-0.1.0.tgz"
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
       - run: |
           npm pack --pack-destination "$RUNNER_TEMP"
           mkdir "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
           npm init -y >/dev/null
           npm install --ignore-scripts "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-feedback-0.1.0.tgz"
-          node --input-type=module -e "import { createRouteProgressController } from '@palmui/feedback'; import { accessSync } from 'node:fs'; import assert from 'node:assert/strict'; const p=createRouteProgressController(); assert.equal(p.getSnapshot().shown,false); p.destroy(); accessSync(new URL(import.meta.resolve('@palmui/feedback/styles.css')));"
+          node --input-type=module -e "import { createRouteProgressController, mountRouteProgress, mountNotificationBell, mountCommentSubscriptionButton } from '@palmui/feedback'; import { accessSync } from 'node:fs'; import assert from 'node:assert/strict'; const p=createRouteProgressController(); assert.equal(p.getSnapshot().shown,false); p.destroy(); assert.equal(typeof mountRouteProgress,'function'); assert.equal(typeof mountNotificationBell,'function'); assert.equal(typeof mountCommentSubscriptionButton,'function'); accessSync(new URL(import.meta.resolve('@palmui/feedback/styles.css')));"
