@@ -82,7 +82,8 @@ export function observeTourPlacement(options:TourPlacementOptions):TourPlacement
     if(options.target!==undefined&&options.target!==null&&options.target!==''){
       const Resize=view.ResizeObserver;
       if(Resize){const observer=new Resize(schedule);resize=observer;observer.observe(card);scope.add(()=>observer.disconnect());}
-      replaceTarget(resolveTarget());
+      const initialTarget=resolveTarget();
+      replaceTarget(initialTarget);
       const Mutation=view.MutationObserver;
       if(Mutation&&document.documentElement){
         const observer=new Mutation(records=>{if(records.some(record=>!surface.contains(record.target)))schedule();});
@@ -92,7 +93,7 @@ export function observeTourPlacement(options:TourPlacementOptions):TourPlacement
       scope.add(listenToViewport(view,schedule,schedule,schedule));
       const rect=visibleRect(),viewport=viewportBounds(view);
       if(options.scrollIntoView!==false&&rect&&(rect.top<viewport.top||rect.bottom>viewport.top+viewport.height||rect.left<viewport.left||rect.right>viewport.left+viewport.width)){
-        target?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+        initialTarget?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
       }
     }
     refresh();if(options.target)schedule();
