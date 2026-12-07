@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeConsentSelection,parseConsentSelection,serializeConsentSelection,checklistProgress,toggleChecklistItem,toggleTimelineKey,groupTimelineEvents,tourIndex,tourPosition,tourPadding,notificationCount,createRouteProgressController} from '../dist/index.js';
+import {normalizeConsentSelection,sameConsentCategories,sameConsentSelection,parseConsentSelection,serializeConsentSelection,checklistProgress,toggleChecklistItem,toggleTimelineKey,groupTimelineEvents,tourIndex,tourPosition,tourPadding,notificationCount,createRouteProgressController} from '../dist/index.js';
 test('consent restores required categories, ignores removed IDs, respects policy version and malformed storage',()=>{
  const categories=[{id:'necessary',label:'Necessary',required:true},{id:'analytics',label:'Analytics'},{id:'ads',label:'Ads'}];
  assert.deepEqual(normalizeConsentSelection(categories,['analytics','unknown','analytics']),['necessary','analytics']);
@@ -51,4 +51,12 @@ test('route progress delays, estimates, resumes without stale hide and cleans up
  p.finish();assert.deepEqual(p.getSnapshot(),{active:false,shown:true,value:100});c.advance(100);
  p.start();c.advance(150);assert.equal(p.getSnapshot().shown,true);p.finish();c.advance(200);assert.equal(p.getSnapshot().shown,false);
  p.destroy();p.destroy();assert.equal(c.count(),0);
+});
+
+test('semantic consent policy equality accepts copied categories but rejects changed obligations and labels',()=>{
+ const categories=[{id:'a',label:'Required',required:true},{id:'b',label:'Optional'}];
+ assert.equal(sameConsentCategories(categories,categories.map(item=>({...item}))),true);
+ assert.equal(sameConsentCategories(categories,[{...categories[0],required:false},categories[1]]),false);
+ assert.equal(sameConsentCategories(categories,[categories[0],{...categories[1],label:'Changed'}]),false);
+ assert.equal(sameConsentSelection(['a'],['a']),true);assert.equal(sameConsentSelection(['a'],null),false);
 });

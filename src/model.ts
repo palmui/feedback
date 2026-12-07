@@ -1,5 +1,16 @@
 import type { ConsentCategory, ConsentSelection, SetupChecklistItem, FeedbackRect, FeedbackSizeRect } from './types.js';
 
+/** Semantic policy equality also accepts immutable copies created by reactive parents. */
+export function sameConsentCategories(a:readonly ConsentCategory[],b:readonly ConsentCategory[]):boolean{
+  return a===b||a.length===b.length&&a.every((item,i)=>{
+    const other=b[i];
+    return !!other&&item.id===other.id&&item.label===other.label&&(item.description??'')===(other.description??'')&&!!item.required===!!other.required;
+  });
+}
+export function sameConsentSelection(a:ConsentSelection|null,b:ConsentSelection|null):boolean{
+  return a===b||a!==null&&b!==null&&a.length===b.length&&a.every((id,i)=>id===b[i]);
+}
+
 /** Normalize against the current policy, always keeping required categories. */
 export function normalizeConsentSelection(categories:readonly ConsentCategory[], ids:Iterable<string>):ConsentSelection {
   const selected=new Set(ids),seen=new Set<string>(),required=new Set(categories.filter(item=>item.required).map(item=>item.id));

@@ -45,3 +45,11 @@ test('a synchronous policy replacement cannot persist a decision under the repla
  expect(await page.evaluate(()=>window.api.events.some(e=>e[0]==='decide'))).toBe(false);
  await expect(dialog).toBeVisible();
 });
+
+test('an equivalent immutable category copy does not invalidate a controlled accepted decision',async({page})=>{
+ await page.evaluate(()=>window.api.consent.update({controlledSelection:true,onChange:value=>window.api.consent.update({categories:window.api.categories.map(item=>({...item})),selection:value})}));
+ await page.locator('.palm-ui-cookie-consent').getByRole('button',{name:'Settings'}).click();
+ const dialog=page.getByRole('dialog',{name:'Cookies'});await dialog.getByRole('switch',{name:'Analytics'}).check();
+ await dialog.getByRole('button',{name:'Save'}).click();await expect(dialog).toBeHidden();
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(window.api.key)))).toEqual({version:1,value:['required','analytics']});
+});

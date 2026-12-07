@@ -1,6 +1,6 @@
 import { createStore, createCleanupScope, type ReadableStore } from '@palmui/core';
 import { mountDialog, type DialogBinding } from '@palmui/modal';
-import { normalizeConsentSelection, parseConsentSelection, serializeConsentSelection } from './model.js';
+import { normalizeConsentSelection, parseConsentSelection, serializeConsentSelection, sameConsentCategories, sameConsentSelection } from './model.js';
 import { consentLabels, type ConsentLabels } from './labels.js';
 import type { ConsentCategory, ConsentSelection } from './types.js';
 import { feedbackElement as el, feedbackGlyph as glyph, feedbackButton, buttonText, feedbackId, assertUniqueItems, uniqueKeys, sameKeys, safeFeedbackHref, activeElement } from './dom-helpers.js';
@@ -40,7 +40,6 @@ export interface NativeCookieConsentBinding extends ReadableStore<NativeConsentS
 }
 interface CategoryView { row:HTMLLIElement; input:HTMLInputElement; label:HTMLSpanElement; description:HTMLParagraphElement }
 const mounted=new WeakSet<HTMLElement>();
-const equal=(a:ConsentSelection|null,b:ConsentSelection|null)=>a===b||a!==null&&b!==null&&sameKeys(a,b);
 function readStored(view:Window,options:NativeCookieConsentOptions):ConsentSelection|null {
   if(!options.storageKey)return null;
   try {return parseConsentSelection((options.storage??view.localStorage).getItem(options.storageKey),options.version??1,options.categories);}
@@ -100,10 +99,10 @@ export function mountCookieConsent(host:HTMLElement,initial:NativeCookieConsentO
     for(const [id,row] of rows)if(!keep.has(id)){row.row.remove();rows.delete(id);}
     if(settings&&focus instanceof view!.HTMLElement&&(!focus.isConnected||focus.matches(':disabled'))&&(!activeElement(dialog)||activeElement(dialog)===document.body||activeElement(dialog)===focus))save.focus({preventScroll:true});
   }
-  function publish(){if(!disposed){const previous=store.getSnapshot();if(!equal(previous.selection,selection)||!sameKeys(previous.draft,draft)||previous.settings!==settings)store.setSnapshot(snapshot());}}
+  function publish(){if(!disposed){const previous=store.getSnapshot();if(!sameConsentSelection(previous.selection,selection)||!sameKeys(previous.draft,draft)||previous.settings!==settings)store.setSnapshot(snapshot());}}
   function resetDraft(){draft=uniqueKeys(normalizeConsentSelection(options.categories,selection??[]));}
   function setSelection(value:ConsentSelection|null){
-    if(disposed)return;const next=normalize(value);if(equal(selection,next))return;
+    if(disposed)return;const next=normalize(value);if(sameConsentSelection(selection,next))return;
     selection=next;resetDraft();render();publish();
   }
   function setSettings(open:boolean){
@@ -125,7 +124,7 @@ export function mountCookieConsent(host:HTMLElement,initial:NativeCookieConsentO
     // Controlled proposals are persisted only if the owner accepts the exact normalized choice.
     if(disposed||selection===null||!sameKeys(selection,value))return;
     // Do not save an earlier decision under a policy changed by a synchronous observer.
-    if(options.version!==policy.version||options.storageKey!==policy.storageKey||options.storage!==policy.storage||options.categories!==policy.categories)return;
+    if(options.version!==policy.version||options.storageKey!==policy.storageKey||options.storage!==policy.storage||!sameConsentCategories(options.categories,policy.categories))return;
     persist(view!,policy,selection);requestSettings(false);
     if(!disposed)options.onDecide?.(value);
   }
@@ -156,7 +155,7 @@ export function mountCookieConsent(host:HTMLElement,initial:NativeCookieConsentO
     update(next){
       if(disposed)return;const previous=options,candidate={...options,...next};assertUniqueItems(candidate.categories);
       const policyChanged=candidate.storageKey!==previous.storageKey||candidate.version!==previous.version||candidate.storage!==previous.storage;
-      const categoriesChanged=candidate.categories!==previous.categories;
+      const categoriesChanged=!sameConsentCategories(candidate.categories,previous.categories);
       options=candidate;copy={...consentLabels,...options.labels};
       const supplied=Object.hasOwn(next,'selection');
       if(supplied)selection=normalize(next.selection);
