@@ -50,3 +50,12 @@ test('tour restores the next-button focus when back disappears and observes anch
  await dialog.getByRole('button',{name:'Back'}).click();
  await expect(page.getByRole('dialog',{name:'Intro'}).getByRole('button',{name:'Next'})).toBeFocused();
 });
+
+test('changing tour padding updates the shared spotlight without changing steps',async({page})=>{
+ await page.getByRole('button',{name:'Start'}).click();await page.getByRole('button',{name:'Next',exact:true}).click();
+ const spotlight=page.locator('.palm-ui-tour__spotlight');await expect(spotlight).toBeVisible();
+ const before=await spotlight.evaluate(el=>parseFloat(el.style.width));
+ await page.evaluate(()=>window.api.tour.update({spotlightPadding:20}));
+ await expect.poll(()=>spotlight.evaluate(el=>parseFloat(el.style.width))).toBeCloseTo(before+24,4);
+ expect(await page.evaluate(()=>window.api.tour.getSnapshot().step)).toBe(1);
+});

@@ -1,6 +1,7 @@
-import { createStore, createCleanupScope, listenToViewport, viewportBounds, type ReadableStore, type CleanupScope } from '@palmui/core';
+import { createStore, createCleanupScope, type ReadableStore } from '@palmui/core';
 import { mountDialog, type DialogBinding } from '@palmui/modal';
-import { tourIndex, tourPadding, tourPosition } from './model.js';
+import { tourIndex } from './model.js';
+import { observeTourPlacement, type TourPlacementBinding, type TourPlacement } from './tour-placement.js';
 import { tourLabels, type TourLabels } from './labels.js';
 import type { TourProgress, TourStep } from './types.js';
 import { activeElement, feedbackElement as el, feedbackGlyph as glyph, feedbackFlag as flag, feedbackButton, buttonText, feedbackId, feedbackProgress, feedbackContent, assertUniqueItems, type FeedbackContent } from './dom-helpers.js';
@@ -59,74 +60,27 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
   description.id=feedbackId(document,'tour-description');
   const actions=el(document,'div','palm-ui-feedback-actions'),skipButton=feedbackButton(document,copy.skip,'ghost'),fraction=el(document,'span','palm-ui-tour__fraction'),backButton=feedbackButton(document,copy.back,'ghost'),nextButton=feedbackButton(document,copy.next);
   nextButton.classList.add('palm-ui-tour__next');actions.append(skipButton,fraction,backButton,nextButton);card.append(header,description,custom,bar.element,dots,actions);body.append(shade,spotlight,card);panel.append(body);dialog.append(panel);
-  let modal:DialogBinding|undefined,anchorScope:CleanupScope|undefined,target:HTMLElement|null=null,frame:number|undefined;
+  let modal:DialogBinding|undefined,placement:TourPlacementBinding|undefined;
   let previousItem:TourStep|undefined,previousIndex=-1,previousRenderer:NativeTourOptions['renderContent'];
-  let resize:ResizeObserver|undefined;
   function setText(node:HTMLElement,text:string){if(node.textContent!==text)node.textContent=text;}
   function publish(){if(!disposed){const next=snapshot(),before=store.getSnapshot();if(next.open!==before.open||next.step!==before.step||next.count!==before.count)store.setSnapshot(next);}}
   function clearPlacement(){
     flag(card,'data-anchored',false);card.style.removeProperty('--palm-ui-tour-left');card.style.removeProperty('--palm-ui-tour-top');
     spotlight.hidden=true;shade.hidden=false;
   }
-  function resolveTarget():HTMLElement|null{
-    const anchor=options.steps[step]?.target;
-    try{
-      const value=typeof anchor==='string'?document.querySelector(anchor):typeof anchor==='function'?anchor():anchor;
-      return value instanceof view!.HTMLElement&&value.ownerDocument===document&&value.isConnected&&!dialog.contains(value)?value:null;
-    }catch{return null;}
-  }
-  function replaceTarget(next:HTMLElement|null){
-    if(target===next)return;
-    if(target)resize?.unobserve(target);
-    target=next;
-    if(next)resize?.observe(next);
-  }
-  function visibleRect():DOMRect|undefined{
-    if(!target?.isConnected||!target.getClientRects().length)return undefined;
-    const visibility=view!.getComputedStyle(target).visibility;
-    return visibility==='hidden'||visibility==='collapse'?undefined:target.getBoundingClientRect();
-  }
-  function position(){
-    if(disposed||!open||!dialog.open)return;
-    replaceTarget(resolveTarget());
-    const rect=visibleRect(),viewport=viewportBounds(view!),padding=tourPadding(options.spotlightPadding??8);
-    const result=rect?tourPosition(rect,{width:card.offsetWidth,height:card.offsetHeight},viewport,padding):undefined;
-    if(!rect||!result){clearPlacement();return;}
+  function showPlacement(result:TourPlacement|undefined){
+    if(!result){clearPlacement();return;}
     card.dataset.anchored='true';card.style.setProperty('--palm-ui-tour-left',result.x+'px');card.style.setProperty('--palm-ui-tour-top',result.y+'px');
-    spotlight.style.left=rect.left-padding+'px';spotlight.style.top=rect.top-padding+'px';
-    spotlight.style.width=rect.width+padding*2+'px';spotlight.style.height=rect.height+padding*2+'px';
-    spotlight.hidden=false;shade.hidden=true;
-  }
-  function schedule(){
-    if(disposed||!open||frame!==undefined)return;
-    frame=view!.requestAnimationFrame(()=>{frame=undefined;position();});
+    const rect=result.spotlight;spotlight.style.left=rect.left+'px';spotlight.style.top=rect.top+'px';
+    spotlight.style.width=rect.width+'px';spotlight.style.height=rect.height+'px';spotlight.hidden=false;shade.hidden=true;
   }
   function stopAnchor(){
-    const current=anchorScope;anchorScope=undefined;
-    if(frame!==undefined)view!.cancelAnimationFrame(frame);frame=undefined;
-    current?.dispose();resize=undefined;target=null;clearPlacement();
+    const current=placement;placement=undefined;current?.destroy();clearPlacement();
   }
   function startAnchor(){
     stopAnchor();
     if(disposed||!open||!dialog.open)return;
-    const current=createCleanupScope();anchorScope=current;
-    try{
-      const Resize=view!.ResizeObserver;
-      if(Resize){resize=new Resize(schedule);resize.observe(card);current.add(()=>resize?.disconnect());}
-      replaceTarget(resolveTarget());
-      // A late-mounted or removed target must not leave a stale spotlight.
-      const Mutation=view!.MutationObserver;
-      if(Mutation&&document.documentElement){
-        const observer=new Mutation(records=>{if(records.some(record=>!dialog.contains(record.target)))schedule();});
-        observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style']});current.add(()=>observer.disconnect());
-      }
-      current.add(listenToViewport(view!,schedule,schedule,schedule));
-      const rect=visibleRect(),viewport=viewportBounds(view!);
-      if(options.scrollIntoView!==false&&rect&&(rect.top<viewport.top||rect.bottom>viewport.top+viewport.height||rect.left<viewport.left||rect.right>viewport.left+viewport.width)){
-        target?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-      }
-      position();schedule();
-    }catch(error){stopAnchor();throw error;}
+    placement=observeTourPlacement({card,surface:dialog,target:options.steps[step]?.target,padding:options.spotlightPadding,scrollIntoView:options.scrollIntoView,onPlacement:showPlacement});
   }
   function render(){
     const focused=activeElement(dialog),owned=focused&&card.contains(focused);
@@ -197,7 +151,7 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
     modal=mountDialog(dialog,{panel,initialOpen:false,lockScroll:false,closeOnBackdrop:false,initialFocus:'.palm-ui-tour__next',
       onOpenChange:value=>value?false:dismiss('skip'),
       onForcedClose:()=>{if(disposed||!open)return;open=false;stopAnchor();publish();options.onOpenChange?.(false);},
-      onEvent:event=>{if(event.type==='after-open'&&open)position();},
+      onEvent:event=>{if(event.type==='after-open'&&open){if(placement)placement.refresh();else startAnchor();}},
     });scope.add(()=>modal?.destroy());scope.add(stopAnchor);
     on(close,'click',skip);on(skipButton,'click',skip);on(backButton,'click',back);on(nextButton,'click',next);on(card,'keydown',keydown);
     render();if(initial.open)setOpen(true);
@@ -213,7 +167,7 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
       const show=(Object.hasOwn(next,'open')?Boolean(next.open):open)&&options.steps.length>0;
       render();
       if(show!==open)setOpen(show);
-      else if(open){if(oldItem!==options.steps[step]||oldStep!==step)startAnchor();else schedule();}
+      else if(open){if(oldItem!==options.steps[step]||oldStep!==step||before.spotlightPadding!==options.spotlightPadding||before.scrollIntoView!==options.scrollIntoView)startAnchor();else placement?.schedule();}
       publish();
     },
     destroy(){if(disposed)return;disposed=true;scope.dispose();},
