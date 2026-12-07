@@ -35,3 +35,13 @@ test('unavailable storage, duplicate category validation and teardown are isolat
  await page.evaluate(()=>{window.api.consent.destroy();window.api.consent.destroy();});
  await expect(page.locator('dialog')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('a synchronous policy replacement cannot persist a decision under the replacement version',async({page})=>{
+ await page.evaluate(()=>window.api.consent.update({controlledSelection:true,onChange:value=>{window.api.consent.update({version:2,selection:value})}}));
+ const banner=page.locator('.palm-ui-cookie-consent');await banner.getByRole('button',{name:'Settings'}).click();
+ const dialog=page.getByRole('dialog',{name:'Cookies'});await dialog.getByRole('switch',{name:'Analytics'}).check();
+ await dialog.getByRole('button',{name:'Save'}).click();
+ expect(await page.evaluate(()=>localStorage.getItem(window.api.key))).toBeNull();
+ expect(await page.evaluate(()=>window.api.events.some(e=>e[0]==='decide'))).toBe(false);
+ await expect(dialog).toBeVisible();
+});

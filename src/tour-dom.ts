@@ -3,7 +3,7 @@ import { mountDialog, type DialogBinding } from '@palmui/modal';
 import { tourIndex, tourPadding, tourPosition } from './model.js';
 import { tourLabels, type TourLabels } from './labels.js';
 import type { TourProgress, TourStep } from './types.js';
-import { feedbackElement as el, feedbackGlyph as glyph, feedbackFlag as flag, feedbackButton, buttonText, feedbackId, feedbackProgress, feedbackContent, assertUniqueItems, type FeedbackContent } from './dom-helpers.js';
+import { activeElement, feedbackElement as el, feedbackGlyph as glyph, feedbackFlag as flag, feedbackButton, buttonText, feedbackId, feedbackProgress, feedbackContent, assertUniqueItems, type FeedbackContent } from './dom-helpers.js';
 
 export interface NativeTourOptions {
   steps:readonly TourStep[];
@@ -117,8 +117,8 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
       // A late-mounted or removed target must not leave a stale spotlight.
       const Mutation=view!.MutationObserver;
       if(Mutation&&document.documentElement){
-        const observer=new Mutation(()=>{if(!target||!target.isConnected||!target.getClientRects().length)schedule();});
-        observer.observe(document.documentElement,{childList:true,subtree:true});current.add(()=>observer.disconnect());
+        const observer=new Mutation(records=>{if(records.some(record=>!dialog.contains(record.target)))schedule();});
+        observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style']});current.add(()=>observer.disconnect());
       }
       current.add(listenToViewport(view!,schedule,schedule,schedule));
       const rect=visibleRect(),viewport=viewportBounds(view!);
@@ -129,6 +129,7 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
     }catch(error){stopAnchor();throw error;}
   }
   function render(){
+    const focused=activeElement(dialog),owned=focused&&card.contains(focused);
     const item=options.steps[step],count=options.steps.length,progress=options.progress??'fraction';
     const changed=item!==previousItem||step!==previousIndex||options.renderContent!==previousRenderer;
     setText(title,item?.title??'');setText(description,item?.description??'');
@@ -148,6 +149,10 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
       Array.from(dots.children).forEach((dot,index)=>flag(dot,'data-current',index===step));
     }
     fraction.hidden=progress!=='fraction';setText(fraction,Math.max(0,step+1)+' / '+count);
+    if(open&&dialog.open&&owned&&focused instanceof view!.HTMLElement&&(!focused.isConnected||focused.closest('[hidden],[inert]')||focused.matches(':disabled'))){
+      const current=activeElement(dialog);
+      if(!current||current===focused||current===document.body||!current.isConnected)nextButton.focus({preventScroll:true});
+    }
   }
   function setOpen(value:boolean){
     if(disposed)return;const next=Boolean(value&&options.steps.length);

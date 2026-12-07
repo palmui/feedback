@@ -37,3 +37,16 @@ test('empty steps, replaced content and destroy clean up a live tour',async({pag
  await page.evaluate(()=>{window.api.tour.destroy();window.api.tour.destroy();});
  await expect(root).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('tour restores the next-button focus when back disappears and observes anchor visibility',async({page})=>{
+ await page.getByRole('button',{name:'Start'}).click();
+ await page.getByRole('dialog',{name:'Intro'}).getByRole('button',{name:'Next'}).click();
+ const dialog=page.getByRole('dialog',{name:'Anchored'}),spotlight=dialog.locator('.palm-ui-tour__spotlight');
+ await expect(spotlight).toBeVisible();
+ await page.evaluate(()=>document.getElementById('target').style.visibility='hidden');
+ await expect(spotlight).toBeHidden();
+ await page.evaluate(()=>document.getElementById('target').style.visibility='visible');
+ await expect(spotlight).toBeVisible();
+ await dialog.getByRole('button',{name:'Back'}).click();
+ await expect(page.getByRole('dialog',{name:'Intro'}).getByRole('button',{name:'Next'})).toBeFocused();
+});

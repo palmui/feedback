@@ -118,12 +118,15 @@ export function mountCookieConsent(host:HTMLElement,initial:NativeCookieConsentO
   }
   function decide(all:boolean){
     if(disposed||all&&selection!==null||!all&&!settings)return;
-    const value=uniqueKeys(normalizeConsentSelection(options.categories,all?options.categories.map(category=>category.id):draft));
+    const policy=options;
+    const value=uniqueKeys(normalizeConsentSelection(policy.categories,all?policy.categories.map(category=>category.id):draft));
     if(!options.controlledSelection)setSelection(value);
     if(!disposed)options.onChange?.(value);
     // Controlled proposals are persisted only if the owner accepts the exact normalized choice.
     if(disposed||selection===null||!sameKeys(selection,value))return;
-    persist(view!,options,selection);requestSettings(false);
+    // Do not save an earlier decision under a policy changed by a synchronous observer.
+    if(options.version!==policy.version||options.storageKey!==policy.storageKey||options.storage!==policy.storage||options.categories!==policy.categories)return;
+    persist(view!,policy,selection);requestSettings(false);
     if(!disposed)options.onDecide?.(value);
   }
   function change(event:Event){
