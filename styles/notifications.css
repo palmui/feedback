@@ -23,7 +23,7 @@
 .notify.palm-ui-notification.notify__warning .notify__progress { --notification-progress-color: var(--notify-warning-color); }
 .notify.palm-ui-notification.notify__error .notify__progress { --notification-progress-color: var(--notify-error-color); }
 .notify.palm-ui-notification.notify__info .notify__progress { --notification-progress-color: var(--notify-info-color); }
-.notify__container:has(> .palm-ui-notification) { --notification-z-index: var(--palm-layer-overlay); }
+.notify__container:has(> .palm-ui-notification) { --notification-z-index: var(--palm-layer-toast); }
 .notify.palm-ui-notification button:focus-visible { outline-color: var(--palm-color-focus); }
 .notify.palm-ui-notification .notify__actions button.btn-outline { color: var(--palm-color-text-primary); border-color: var(--palm-color-border-subtle); }
 .notify.palm-ui-notification .notify__actions button.btn-text::before,
