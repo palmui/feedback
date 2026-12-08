@@ -16,3 +16,5 @@ export * from './tour-placement.js';
 
 export * from './indicators.js';
 export * from './indicator-dom.js';
+
+export * from './notifications.js';

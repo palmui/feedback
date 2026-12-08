@@ -29,3 +29,20 @@ Consent persistence is scoped to the policy snapshot at the start of the decisio
 `observeTourPlacement` is a renderer-independent browser observer for the Tour card. It resolves selector/function/element targets, coalesces viewport and relevant DOM mutations in one animation frame, deduplicates geometry snapshots, handles missing or invisible targets, and releases observers on destroy. Unanchored steps install no observers. Importing the helper has no browser side effects.
 
 `progressValue()` normalizes bounds, buffer and segments for all renderers. `createSpinnerController()` owns the cancellable delay and is SSR-safe until `connect()`; changing style options does not restart the delay. `mountProgress()` renders bar, segmented or ring variants; `mountSpinner()` renders ring, youtube, dots, bars, pulse, orbit and spokes. Both use the shared base styles and expose `update()` and `destroy()`; Spinner also exposes `restart()` and observable visibility. Progress distinguishes indeterminate from zero and exposes its normalized snapshot.
+
+## Notifications
+
+Install the independent [Notifys](https://github.com/Shelamkoff/notifys) 2.x engine separately. Palm UI maps its existing notifications to the active Palm theme and manages ownership without duplicating queue or animation logic.
+
+```ts
+import { Notifier } from 'notifys';
+import 'notifys/style.css';
+import '@palmui/feedback/notifications.css';
+import { createPalmNotifier } from '@palmui/feedback/notifications';
+
+const notifier = createPalmNotifier(new Notifier('bottom-right'));
+notifier.show('success', { message: 'Changes saved', duration: 4000, showProgress: true });
+// On teardown: notifier.destroy();
+```
+
+The adapter treats notification messages as plain text, including when a caller passes allowHtml. For explicitly trusted HTML, use the underlying engine API instead. The body-level notification portal inherits Palm tokens from the document root. The adapter owns the notifier instance; do not destroy it separately.
