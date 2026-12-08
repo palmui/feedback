@@ -62,6 +62,7 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
   nextButton.classList.add('palm-ui-tour__next');actions.append(skipButton,fraction,backButton,nextButton);card.append(header,description,custom,bar.element,dots,actions);body.append(shade,spotlight,card);panel.append(body);dialog.append(panel);
   let modal:DialogBinding|undefined,placement:TourPlacementBinding|undefined;
   let previousItem:TourStep|undefined,previousIndex=-1,previousRenderer:NativeTourOptions['renderContent'];
+  let renderRevision=0,anchorRevision=0;
   function setText(node:HTMLElement,text:string){if(node.textContent!==text)node.textContent=text;}
   function publish(){if(!disposed){const next=snapshot(),before=store.getSnapshot();if(next.open!==before.open||next.step!==before.step||next.count!==before.count)store.setSnapshot(next);}}
   function clearPlacement(){
@@ -75,21 +76,31 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
     spotlight.style.width=rect.width+'px';spotlight.style.height=rect.height+'px';spotlight.hidden=false;shade.hidden=true;
   }
   function stopAnchor(){
+    anchorRevision++;
     const current=placement;placement=undefined;current?.destroy();clearPlacement();
   }
   function startAnchor(){
     stopAnchor();
     if(disposed||!open||!dialog.open)return;
-    placement=observeTourPlacement({card,surface:dialog,target:options.steps[step]?.target,padding:options.spotlightPadding,scrollIntoView:options.scrollIntoView,onPlacement:showPlacement});
+    const ticket=anchorRevision;
+    const current=()=>!disposed&&open&&dialog.open&&ticket===anchorRevision;
+    const binding=observeTourPlacement({card,surface:dialog,target:options.steps[step]?.target,padding:options.spotlightPadding,scrollIntoView:options.scrollIntoView,onPlacement:result=>{if(current())showPlacement(result);}});
+    // Resolving a consumer-supplied target may synchronously close or replace the step.
+    if(current())placement=binding;else binding.destroy();
   }
   function render(){
+    if(disposed)return false;
+    const ticket=++renderRevision;
+    const current=()=>!disposed&&ticket===renderRevision;
     const focused=activeElement(dialog),owned=focused&&card.contains(focused);
     const item=options.steps[step],count=options.steps.length,progress=options.progress??'fraction';
     const changed=item!==previousItem||step!==previousIndex||options.renderContent!==previousRenderer;
     setText(title,item?.title??'');setText(description,item?.description??'');
     description.hidden=!item?.description;if(item?.description)dialog.setAttribute('aria-describedby',description.id);else dialog.removeAttribute('aria-describedby');
     if(changed){
-      feedbackContent(custom,item&&options.renderContent?options.renderContent(item,step,document):undefined);
+      const rendered=item&&options.renderContent?options.renderContent(item,step,document):undefined;
+      if(!current())return false;
+      feedbackContent(custom,rendered);
       previousItem=item;previousIndex=step;previousRenderer=options.renderContent;
     }
     custom.hidden=!custom.childNodes.length;
@@ -107,28 +118,29 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
       const current=activeElement(dialog);
       if(!current||current===focused||current===document.body||!current.isConnected)nextButton.focus({preventScroll:true});
     }
+    return current();
   }
   function setOpen(value:boolean){
     if(disposed)return;const next=Boolean(value&&options.steps.length);
     if(next===open)return;
     open=next;
-    if(open){render();modal?.controller.setOpen(true);startAnchor();}
+    if(open){render();if(disposed||!open)return;modal?.controller.setOpen(true);startAnchor();}
     else {stopAnchor();modal?.controller.setOpen(false);}
     publish();
   }
   function setStep(value:number){
     if(disposed)return;const next=tourIndex(value,options.steps.length);if(next===step)return;
-    step=next;render();if(open)startAnchor();publish();
+    step=next;if(!render())return;if(open)startAnchor();publish();
   }
   function proposeStep(value:number){
     if(disposed||!open)return;
     const next=tourIndex(value,options.steps.length);if(next===step)return;
-    if(!options.controlledStep)setStep(next);
+    if(!options.controlledStep){setStep(next);if(!open||step!==next)return;}
     if(!disposed)options.onStepChange?.(next);
   }
   function dismiss(reason:'finish'|'skip'){
     if(disposed||!open)return false;
-    if(!options.controlledOpen)setOpen(false);
+    if(!options.controlledOpen){setOpen(false);if(open)return false;}
     if(!disposed)options.onOpenChange?.(false);
     if(disposed||open)return false;
     if(reason==='finish')options.onFinish?.();else options.onSkip?.();
@@ -150,7 +162,7 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
     mounted.add(host);scope.add(()=>mounted.delete(host));scope.add(store.destroy);host.append(dialog);scope.add(()=>dialog.remove());
     modal=mountDialog(dialog,{panel,initialOpen:false,lockScroll:false,closeOnBackdrop:false,initialFocus:'.palm-ui-tour__next',
       onOpenChange:value=>value?false:dismiss('skip'),
-      onForcedClose:()=>{if(disposed||!open)return;open=false;stopAnchor();publish();options.onOpenChange?.(false);},
+      onForcedClose:()=>{if(disposed||!open)return;open=false;stopAnchor();publish();if(!disposed&&!open)options.onOpenChange?.(false);},
       onEvent:event=>{if(event.type==='after-open'&&open){if(placement)placement.refresh();else startAnchor();}},
     });scope.add(()=>modal?.destroy());scope.add(stopAnchor);
     on(close,'click',skip);on(skipButton,'click',skip);on(backButton,'click',back);on(nextButton,'click',next);on(card,'keydown',keydown);
@@ -165,7 +177,7 @@ export function mountTour(host:HTMLElement,initial:NativeTourOptions):NativeTour
       const oldStep=step,oldItem=before.steps[oldStep];options=candidate;copy={...tourLabels,...options.labels};
       step=tourIndex(Object.hasOwn(next,'step')?next.step??0:step,options.steps.length);
       const show=(Object.hasOwn(next,'open')?Boolean(next.open):open)&&options.steps.length>0;
-      render();
+      if(!render())return;
       if(show!==open)setOpen(show);
       else if(open){if(oldItem!==options.steps[step]||oldStep!==step||before.spotlightPadding!==options.spotlightPadding||before.scrollIntoView!==options.scrollIntoView)startAnchor();else placement?.schedule();}
       publish();

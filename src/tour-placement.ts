@@ -61,7 +61,9 @@ export function observeTourPlacement(options:TourPlacementOptions):TourPlacement
   function refresh(){
     if(disposed)return;
     if(!card.isConnected||!card.getClientRects().length){emit(undefined);return;}
-    replaceTarget(resolveTarget());
+    const resolved=resolveTarget();
+    if(disposed)return;
+    replaceTarget(resolved);
     const rect=visibleRect(),viewport=viewportBounds(view!);
     const result=rect?tourPosition(rect,{width:card.offsetWidth,height:card.offsetHeight},viewport,padding):undefined;
     if(!rect||!result){emit(undefined);return;}

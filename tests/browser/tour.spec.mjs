@@ -59,3 +59,40 @@ test('changing tour padding updates the shared spotlight without changing steps'
  await expect.poll(()=>spotlight.evaluate(el=>parseFloat(el.style.width))).toBeCloseTo(before+24,4);
  expect(await page.evaluate(()=>window.api.tour.getSnapshot().step)).toBe(1);
 });
+
+test('tour subscriber may supersede step navigation and reopen after dismissal',async({page})=>{
+ await page.getByRole('button',{name:'Start'}).click();
+ await page.evaluate(()=>{
+   const {tour}=window.api;let replaced=false,reopened=false;
+   tour.subscribe(()=>{const state=tour.getSnapshot();if(state.open&&state.step===1&&!replaced){replaced=true;tour.setStep(2);}
+     if(!state.open&&!reopened){reopened=true;tour.setOpen(true);}
+   });
+ });
+ await page.getByRole('button',{name:'Next',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Missing'})).toBeVisible();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([]);
+ await page.getByRole('button',{name:'Finish'}).click();
+ await expect(page.getByRole('dialog',{name:'Missing'})).toBeVisible();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([]);
+});
+test('reentrant content renderer and target resolver cannot replace a newer tour step',async({page})=>{
+ await page.getByRole('button',{name:'Start'}).click();
+ await page.evaluate(()=>{
+   const {tour}=window.api;
+   tour.update({renderContent:(item,index)=>{if(index===1){tour.setStep(2);return 'Obsolete content';}return item.title+' content';}});
+ });
+ await page.getByRole('button',{name:'Next',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Missing'})).toBeVisible();
+ await expect(page.locator('.palm-ui-tour__custom')).toHaveText('Missing content');
+ expect(await page.evaluate(()=>window.api.events)).toEqual([]);
+ await page.evaluate(()=>{
+   const {tour,steps}=window.api;
+   tour.update({renderContent:undefined,steps:[steps[0],{...steps[1],target:()=>{tour.setStep(2);return document.getElementById('target');}},steps[2]]});
+   tour.setStep(1);
+ });
+ await expect(page.getByRole('dialog',{name:'Missing'})).toBeVisible();
+ await expect(page.locator('.palm-ui-tour__spotlight')).toBeHidden();
+ await expect(page.locator('.palm-ui-tour__card')).not.toHaveAttribute('data-anchored');
+ await page.evaluate(()=>window.api.tour.destroy());
+ await expect(page.locator('.palm-ui-tour')).toHaveCount(0);
+});
