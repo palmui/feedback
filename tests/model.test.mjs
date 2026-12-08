@@ -60,3 +60,17 @@ test('semantic consent policy equality accepts copied categories but rejects cha
  assert.equal(sameConsentCategories(categories,[categories[0],{...categories[1],label:'Changed'}]),false);
  assert.equal(sameConsentSelection(['a'],['a']),true);assert.equal(sameConsentSelection(['a'],null),false);
 });
+
+test('reentrant route progress observers cannot create two estimation timers',()=>{
+ const c=clock(),p=createRouteProgressController({delay:0},c.schedule);
+ p.connect();
+ let changed=false;
+ p.subscribe(()=>{
+   if(p.getSnapshot().shown&&!changed){changed=true;p.configure({finishDelay:300});}
+ });
+ p.start();
+ assert.equal(p.getSnapshot().shown,true);assert.equal(c.count(),1);
+ c.advance(180);
+ assert.equal(p.getSnapshot().value,8+(92-8)*.12);assert.equal(c.count(),1);
+ p.destroy();assert.equal(c.count(),0);
+});

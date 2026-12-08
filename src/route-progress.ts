@@ -40,7 +40,7 @@ export function createRouteProgressController(initial:RouteProgressOptions={},sc
     stop();if(!connected||disposed)return;
     if(active){
       if(shown)tick();
-      else if(duration(options.delay,150)===0){shown=true;publish();tick();}
+      else if(duration(options.delay,150)===0){const epoch=generation;shown=true;publish();if(generation===epoch)tick();}
       else later(()=>{if(!active)return;const epoch=generation;shown=true;publish();if(generation===epoch)tick();},duration(options.delay,150));
     }else if(shown){
       later(()=>{if(active)return;shown=false;publish();},duration(options.finishDelay,220));
