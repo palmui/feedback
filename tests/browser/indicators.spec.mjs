@@ -19,6 +19,6 @@ test('spinner delay, cosmetic updates, restart and teardown follow a single canc
  await page.evaluate(()=>window.api.spinner.update({variant:'spokes',speed:2}));await page.clock.runFor(40);await expect(root).toBeVisible();await expect(root.locator('.palm-ui-spinner__part')).toHaveCount(8);
  await expect(root).toHaveAttribute('style',/--palm-ui-spinner-duration: 0.5s/);
  await page.evaluate(()=>window.api.spinner.restart());await expect(root).toHaveCount(0);await page.clock.runFor(100);await expect(root).toBeVisible();
- for(const [variant,count] of [['ring',2],['youtube',1],['dots',3],['bars',3],['pulse',1],['orbit',1]]){await page.evaluate(variant=>window.api.spinner.update({variant}),variant);await expect(root.locator(variant==='ring'||variant==='youtube'?'circle':'.palm-ui-spinner__part')).toHaveCount(count);}
+ for(const [variant,count] of [['ring',2],['sweeping-arc',1],['dots',3],['bars',3],['pulse',1],['orbit',1]]){await page.evaluate(variant=>window.api.spinner.update({variant}),variant);await expect(root).toHaveAttribute('data-variant',variant);await expect(root.locator(variant==='ring'||variant==='sweeping-arc'?'circle':'.palm-ui-spinner__part')).toHaveCount(count);}
  await page.evaluate(()=>{window.api.spinner.restart();window.api.spinner.destroy()});await page.clock.runFor(1000);await expect(root).toHaveCount(0);await expect(page.locator('#keep')).toBeAttached();
 });

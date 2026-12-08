@@ -28,7 +28,7 @@ Consent persistence is scoped to the policy snapshot at the start of the decisio
 
 `observeTourPlacement` is a renderer-independent browser observer for the Tour card. It resolves selector/function/element targets, coalesces viewport and relevant DOM mutations in one animation frame, deduplicates geometry snapshots, handles missing or invisible targets, and releases observers on destroy. Unanchored steps install no observers. Importing the helper has no browser side effects.
 
-`progressValue()` normalizes bounds, buffer and segments for all renderers. `createSpinnerController()` owns the cancellable delay and is SSR-safe until `connect()`; changing style options does not restart the delay. `mountProgress()` renders bar, segmented or ring variants; `mountSpinner()` renders ring, youtube, dots, bars, pulse, orbit and spokes. Both use the shared base styles and expose `update()` and `destroy()`; Spinner also exposes `restart()` and observable visibility. Progress distinguishes indeterminate from zero and exposes its normalized snapshot.
+`progressValue()` normalizes bounds, buffer and segments for all renderers. `createSpinnerController()` owns the cancellable delay and is SSR-safe until `connect()`; changing style options does not restart the delay. `mountProgress()` renders bar, segmented or ring variants; `mountSpinner()` renders ring, sweeping-arc, dots, bars, pulse, orbit and spokes. Both use the shared base styles and expose `update()` and `destroy()`; Spinner also exposes `restart()` and observable visibility. Progress distinguishes indeterminate from zero and exposes its normalized snapshot.
 
 ## Notifications
 

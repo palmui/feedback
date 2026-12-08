@@ -4,7 +4,7 @@ import type { NativeFeedbackSize, NativeFeedbackTone } from './binding.js';
 import { feedbackElement as el, feedbackFlag as flag } from './dom-helpers.js';
 
 export type NativeProgressVariant='bar'|'segmented'|'ring';
-export type NativeSpinnerVariant='ring'|'youtube'|'dots'|'bars'|'pulse'|'orbit'|'spokes';
+export type NativeSpinnerVariant='ring'|'sweeping-arc'|'dots'|'bars'|'pulse'|'orbit'|'spokes';
 export interface NativeProgressOptions extends ProgressValueOptions {
   variant?:NativeProgressVariant|undefined;
   size?:NativeFeedbackSize|undefined;
@@ -89,7 +89,7 @@ export function mountSpinner(host:HTMLElement,initial:NativeSpinnerOptions={}):N
     root.style.setProperty('--palm-ui-spinner-duration',spinnerDuration(options.speed)+'s');
     if(variant!==next){
       variant=next;root.replaceChildren();
-      if(next==='ring'||next==='youtube'){
+      if(next==='ring'||next==='sweeping-arc'){
         const svg=ring(document);if(next==='ring')svg.append(circle(document,'palm-ui-spinner__track',16));svg.append(circle(document,'palm-ui-spinner__arc',16,100));root.append(svg);
       }else{
         const count=next==='spokes'?8:next==='dots'||next==='bars'?3:1;
