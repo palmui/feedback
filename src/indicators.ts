@@ -51,9 +51,13 @@ export function createSpinnerController(initial:SpinnerTimingOptions={},schedule
   function publish(visible:boolean){if(!disposed&&store.getSnapshot().visible!==visible)store.setSnapshot(Object.freeze({visible}));}
   function stop(){generation++;const release=cancel;cancel=undefined;release?.();}
   function reset(){
-    stop();const epoch=generation;publish(immediate());
-    if(disposed||generation!==epoch||!connected||!active()||store.getSnapshot().visible)return;
-    cancel=schedule(()=>{if(disposed||epoch!==generation)return;cancel=undefined;publish(true);},spinnerDelay(options.delay));
+    stop();const epoch=generation;
+    try{publish(immediate());}
+    finally{
+      if(!disposed&&generation===epoch&&connected&&active()&&!store.getSnapshot().visible){
+        cancel=schedule(()=>{if(disposed||epoch!==generation)return;cancel=undefined;publish(true);},spinnerDelay(options.delay));
+      }
+    }
   }
   return {
     getSnapshot:store.getSnapshot,subscribe:store.subscribe,

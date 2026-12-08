@@ -34,14 +34,14 @@ export function createRouteProgressController(initial:RouteProgressOptions={},sc
   function tick(){
     if(!active||!shown||disposed||explicit(options.value)||estimate>=92-1e-8)return;
     const epoch=generation;
-    later(()=>{estimate+=(92-estimate)*.12;publish();if(generation===epoch)tick();},180);
+    later(()=>{estimate+=(92-estimate)*.12;try{publish();}finally{if(generation===epoch)tick();}},180);
   }
   function reconcile(){
     stop();if(!connected||disposed)return;
     if(active){
       if(shown)tick();
-      else if(duration(options.delay,150)===0){const epoch=generation;shown=true;publish();if(generation===epoch)tick();}
-      else later(()=>{if(!active)return;const epoch=generation;shown=true;publish();if(generation===epoch)tick();},duration(options.delay,150));
+      else if(duration(options.delay,150)===0){const epoch=generation;shown=true;try{publish();}finally{if(generation===epoch)tick();}}
+      else later(()=>{if(!active)return;const epoch=generation;shown=true;try{publish();}finally{if(generation===epoch)tick();}},duration(options.delay,150));
     }else if(shown){
       later(()=>{if(active)return;shown=false;publish();},duration(options.finishDelay,220));
     }
@@ -52,8 +52,11 @@ export function createRouteProgressController(initial:RouteProgressOptions={},sc
     options={...options,...next};active=Boolean(options.active);
     if(active&&!wasActive)estimate=8;
     if(!connected)shown=active&&duration(options.delay,150)===0;
-    publish();
-    if(wasActive!==active||previous.delay!==options.delay||previous.finishDelay!==options.finishDelay||explicit(previous.value)!==explicit(options.value))reconcile();
+    const epoch=generation;
+    try{publish();}
+    finally{
+      if(generation===epoch&&(wasActive!==active||previous.delay!==options.delay||previous.finishDelay!==options.finishDelay||explicit(previous.value)!==explicit(options.value)))reconcile();
+    }
   }
   return {
     getSnapshot:store.getSnapshot,subscribe:store.subscribe,configure,

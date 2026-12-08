@@ -87,3 +87,20 @@ test('feedback href resolution is consistent on server and browser and rejects e
  assert.equal(resolveFeedbackHref('blob:https://example.com/id',undefined,true),'blob:https://example.com/id');
  assert.equal(resolveFeedbackHref('mailto:help@example.com',undefined,true),undefined);
 });
+
+test('route progress keeps its timer contract when a subscriber throws',()=>{
+ const c=clock(),p=createRouteProgressController({delay:100,finishDelay:200},c.schedule);
+ p.connect();
+ const stop=p.subscribe(()=>{throw Error('subscriber failure');});
+ assert.throws(()=>p.start(),AggregateError);
+ assert.equal(c.count(),1);
+ assert.throws(()=>c.advance(100),AggregateError);
+ assert.equal(p.getSnapshot().shown,true);assert.equal(c.count(),1);
+ assert.throws(()=>c.advance(180),AggregateError);
+ assert.ok(p.getSnapshot().value>8);assert.equal(c.count(),1);
+ assert.throws(()=>p.finish(),AggregateError);
+ assert.equal(c.count(),1);
+ stop();c.advance(200);
+ assert.equal(p.getSnapshot().shown,false);assert.equal(c.count(),0);
+ p.destroy();
+});

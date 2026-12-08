@@ -28,3 +28,15 @@ test('reentrant spinner observer cannot schedule an obsolete timer',()=>{
  controller.connect();controller.subscribe(()=>{if(!controller.getSnapshot().visible)controller.configure({active:false});});
  controller.configure({delay:100});assert.equal(pending.length,0);assert.equal(controller.getSnapshot().visible,false);controller.destroy();
 });
+
+test('spinner keeps delayed reveal scheduled when a subscriber throws',()=>{
+ const pending=[];
+ const controller=createSpinnerController({active:true,delay:0},(fn,delay)=>{const entry={fn,delay,cancelled:false};pending.push(entry);return ()=>{entry.cancelled=true};});
+ controller.connect();
+ const stop=controller.subscribe(()=>{throw Error('subscriber failure');});
+ assert.throws(()=>controller.configure({delay:100}),AggregateError);
+ assert.equal(controller.getSnapshot().visible,false);
+ assert.equal(pending.length,1);assert.equal(pending[0].delay,100);
+ stop();pending[0].fn();assert.equal(controller.getSnapshot().visible,true);
+ controller.destroy();
+});
