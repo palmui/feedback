@@ -107,11 +107,11 @@ export function mountCookieConsent(host:HTMLElement,initial:NativeCookieConsentO
   }
   function setSettings(open:boolean){
     if(disposed||open===settings)return;
-    settings=open;resetDraft();render();modal?.controller.setOpen(open);publish();
+    settings=open;resetDraft();render();if(disposed||settings!==open)return;modal?.controller.setOpen(open);publish();
   }
   function requestSettings(open:boolean){
     if(disposed||settings===open)return !disposed;
-    if(!options.controlledSettings)setSettings(open);
+    if(!options.controlledSettings){setSettings(open);if(settings!==open)return false;}
     if(!disposed)options.onSettingsChange?.(open);
     return !disposed&&settings===open;
   }
@@ -119,18 +119,19 @@ export function mountCookieConsent(host:HTMLElement,initial:NativeCookieConsentO
     if(disposed||all&&selection!==null||!all&&!settings)return;
     const policy=options;
     const value=uniqueKeys(normalizeConsentSelection(policy.categories,all?policy.categories.map(category=>category.id):draft));
-    if(!options.controlledSelection)setSelection(value);
+    const accepted=()=>!disposed&&selection!==null&&sameKeys(selection,value)&&options.version===policy.version&&options.storageKey===policy.storageKey&&options.storage===policy.storage&&sameConsentCategories(options.categories,policy.categories);
+    if(!options.controlledSelection){setSelection(value);if(!accepted())return;}
     if(!disposed)options.onChange?.(value);
     // Controlled proposals are persisted only if the owner accepts the exact normalized choice.
-    if(disposed||selection===null||!sameKeys(selection,value))return;
-    // Do not save an earlier decision under a policy changed by a synchronous observer.
-    if(options.version!==policy.version||options.storageKey!==policy.storageKey||options.storage!==policy.storage||!sameConsentCategories(options.categories,policy.categories))return;
-    persist(view!,policy,selection);requestSettings(false);
-    if(!disposed)options.onDecide?.(value);
+    if(!accepted())return;
+    persist(view!,policy,value);
+    if(!accepted())return;
+    requestSettings(false);
+    if(accepted())options.onDecide?.(value);
   }
   function change(event:Event){
     const input=event.target;
-    if(disposed||!settings||!(input instanceof view!.HTMLInputElement))return;
+    if(disposed||!settings||event.defaultPrevented||!(input instanceof view!.HTMLInputElement))return;
     const id=inputIds.get(input),category=options.categories.find(item=>item.id===id);
     if(!category||rows.get(category.id)?.input!==input||category.required||input.matches(':disabled'))return;
     const next=new Set(draft);if(input.checked)next.add(category.id);else next.delete(category.id);
@@ -143,9 +144,9 @@ export function mountCookieConsent(host:HTMLElement,initial:NativeCookieConsentO
     mounted.add(host);scope.add(()=>mounted.delete(host));scope.add(store.destroy);
     dialog.id=feedbackId(document,'consent-dialog');host.append(banner,dialog);scope.add(()=>{banner.remove();dialog.remove();rows.clear();});
     modal=mountDialog(dialog,{panel,initialOpen:false,onOpenChange:open=>requestSettings(open),onForcedClose:()=>{
-      if(disposed||!settings)return;settings=false;resetDraft();render();publish();options.onSettingsChange?.(false);
+      if(disposed||!settings)return;settings=false;resetDraft();render();publish();if(!disposed&&!settings)options.onSettingsChange?.(false);
     }});scope.add(()=>modal?.destroy());
-    listen(configure,'click',()=>{requestSettings(true);});listen(accept,'click',()=>decide(true));listen(save,'click',()=>decide(false));listen(list,'change',change);
+    listen(configure,'click',event=>{if(!event.defaultPrevented)requestSettings(true);});listen(accept,'click',event=>{if(!event.defaultPrevented)decide(true);});listen(save,'click',event=>{if(!event.defaultPrevented)decide(false);});listen(list,'change',change);
     render();if(initial.settings)setSettings(true);
   }catch(error){scope.dispose();throw error;}
   return {

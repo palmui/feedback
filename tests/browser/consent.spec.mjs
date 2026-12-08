@@ -53,3 +53,25 @@ test('an equivalent immutable category copy does not invalidate a controlled acc
  await dialog.getByRole('button',{name:'Save'}).click();await expect(dialog).toBeHidden();
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(window.api.key)))).toEqual({version:1,value:['required','analytics']});
 });
+
+test('uncontrolled consent superseded by a subscriber is neither notified nor persisted',async({page})=>{
+ await page.evaluate(()=>{
+   const {consent}=window.api;let replaced=false;
+   consent.subscribe(()=>{if(!replaced&&consent.getSnapshot().selection!==null){replaced=true;consent.setSelection(null);}});
+ });
+ const banner=page.locator('.palm-ui-cookie-consent');
+ await banner.getByRole('button',{name:'Accept all'}).click();await expect(banner).toBeVisible();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([]);
+ expect(await page.evaluate(()=>localStorage.getItem(window.api.key))).toBeNull();
+ await banner.getByRole('button',{name:'Accept all'}).click();await expect(banner).toBeHidden();
+ expect(await page.evaluate(()=>window.api.events.filter(e=>e[0]==='decide'))).toEqual([['decide',['required','prefs','analytics']]]);
+});
+test('storage adapter that changes policy during write does not close or report obsolete consent',async({page})=>{
+ await page.evaluate(()=>window.api.remount({storage:{getItem(){return null},setItem(){window.api.consent.update({version:2,selection:null})}}}));
+ const banner=page.locator('.palm-ui-cookie-consent');
+ await banner.getByRole('button',{name:'Settings'}).click();
+ const dialog=page.getByRole('dialog',{name:'Cookies'});
+ await dialog.getByRole('button',{name:'Save'}).click();
+ await expect(dialog).toBeVisible();
+ expect(await page.evaluate(()=>window.api.events.some(e=>e[0]==='decide'))).toBe(false);
+});
