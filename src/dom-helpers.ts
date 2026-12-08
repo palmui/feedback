@@ -13,7 +13,7 @@ const paths={
   alert:['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0','M12 8l0 4','M12 16l.01 0'],
   user:['M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0','M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2'],
   cookie:["M8 13v.01","M12 17v.01","M12 12v.01","M16 14v.01","M11 8v.01","M13.148 3.476l2.667 1.104a4 4 0 0 0 4.656 6.14l.053 .132a3 3 0 0 1 0 2.296q -.745 1.18 -1.024 1.852q -.283 .684 -.66 2.216a3 3 0 0 1 -1.624 1.623q -1.572 .394 -2.216 .661q -.712 .295 -1.852 1.024a3 3 0 0 1 -2.296 0q -1.203 -.754 -1.852 -1.024q -.707 -.292 -2.216 -.66a3 3 0 0 1 -1.623 -1.624q -.397 -1.577 -.661 -2.216q -.298 -.718 -1.024 -1.852a3 3 0 0 1 0 -2.296q .719 -1.116 1.024 -1.852q .257 -.62 .66 -2.216a3 3 0 0 1 1.624 -1.623q 1.547 -.384 2.216 -.661q .687 -.285 1.852 -1.024a3 3 0 0 1 2.296 0"],
-  point:[],
+  point:['M12 7a5 5 0 1 1 -4.995 5.217l-.005 -.217l.005 -.217a5 5 0 0 1 4.995 -4.783z'],
 } as const;
 export type FeedbackGlyph=keyof typeof paths;
 export function feedbackGlyph(document:Document,name:FeedbackGlyph,size:number,cls=''):SVGSVGElement {
@@ -22,8 +22,8 @@ export function feedbackGlyph(document:Document,name:FeedbackGlyph,size:number,c
   svg.setAttribute('width',String(size));svg.setAttribute('height',String(size));
   svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');
   svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
-  if(name==='point'){const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','12');circle.setAttribute('cy','12');circle.setAttribute('r','4');circle.setAttribute('fill','currentColor');circle.setAttribute('stroke','none');svg.append(circle);}
-  else for(const data of paths[name]){const path=document.createElementNS(ns,'path');path.setAttribute('d',data);svg.append(path);}
+  if(name==='point'){svg.setAttribute('fill','currentColor');svg.setAttribute('stroke','none');}
+  for(const data of paths[name]){const path=document.createElementNS(ns,'path');path.setAttribute('d',data);svg.append(path);}
   return svg;
 }
 export function feedbackButton(document:Document,label:string,variant='primary',small=true):HTMLButtonElement {
