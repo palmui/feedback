@@ -3,8 +3,16 @@ import { resolveFeedbackHref } from './model.js';
 export function feedbackElement<K extends keyof HTMLElementTagNameMap>(document:Document,tag:K,cls='',value?:string):HTMLElementTagNameMap[K] {
   const node=document.createElement(tag);node.className=cls;if(value!==undefined)node.textContent=value;return node;
 }
+export function feedbackAttribute(node:Element,name:string,value:string|null):void {
+  if(node.getAttribute(name)===value)return;
+  if(value===null)node.removeAttribute(name);else node.setAttribute(name,value);
+}
+export function feedbackStyle(node:HTMLElement,name:string,value:string|null):void {
+  if(node.style.getPropertyValue(name)===(value??''))return;
+  if(value===null)node.style.removeProperty(name);else node.style.setProperty(name,value);
+}
 export function feedbackFlag(node:Element,attribute:string,value:boolean):void {
-  if(value)node.setAttribute(attribute,'true');else node.removeAttribute(attribute);
+  feedbackAttribute(node,attribute,value?'true':null);
 }
 // Tabler outline geometry (MIT); see THIRD_PARTY_NOTICES.md.
 const paths={

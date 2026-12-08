@@ -22,3 +22,26 @@ test('spinner delay, cosmetic updates, restart and teardown follow a single canc
  for(const [variant,count] of [['ring',2],['sweeping-arc',1],['dots',3],['bars',3],['pulse',1],['orbit',1]]){await page.evaluate(variant=>window.api.spinner.update({variant}),variant);await expect(root).toHaveAttribute('data-variant',variant);await expect(root.locator(variant==='ring'||variant==='sweeping-arc'?'circle':'.palm-ui-spinner__part')).toHaveCount(count);}
  await page.evaluate(()=>{window.api.spinner.restart();window.api.spinner.destroy()});await page.clock.runFor(1000);await expect(root).toHaveCount(0);await expect(page.locator('#keep')).toBeAttached();
 });
+
+test('indicator updates do not mutate unchanged DOM or replace animation nodes',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const {progress,spinner}=window.api;
+   progress.update({variant:'segmented',segments:10});
+   spinner.update({active:true,delay:0,variant:'dots'});
+   const observer=new MutationObserver(()=>{});
+   for(const binding of [progress,spinner])observer.observe(binding.element,{attributes:true,childList:true,characterData:true,subtree:true});
+   const parts=[...progress.element.querySelectorAll('.palm-ui-progress__segment')];
+   const animated=spinner.element.firstElementChild;
+   const label=progress.element.querySelector('.palm-ui-progress__value').firstChild;
+   progress.update({value:35});
+   spinner.update({active:true,delay:0,variant:'dots'});
+   const unchanged=observer.takeRecords().length;
+   progress.update({value:36});
+   const changes=observer.takeRecords().map(record=>record.attributeName??record.type);
+   const stable=parts.every((part,index)=>part===progress.element.querySelectorAll('.palm-ui-progress__segment')[index])&&spinner.element.firstElementChild===animated;
+   const percent=progress.element.querySelector('.palm-ui-progress__value').textContent;
+   observer.disconnect();
+   return {unchanged,changes,stable,percent,hadLabel:!!label};
+ });
+ expect(result).toEqual({unchanged:0,changes:['aria-valuenow','style','childList'],stable:true,percent:'36%',hadLabel:true});
+});

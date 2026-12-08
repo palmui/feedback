@@ -1,5 +1,6 @@
 import { createRouteProgressController, type RouteProgressOptions, type RouteProgressController } from './route-progress.js';
 import { notificationCount } from './model.js';
+import { feedbackAttribute as attr, feedbackStyle as style } from './dom-helpers.js';
 
 export type NativeFeedbackTone = 'white' | 'accent' | 'blue' | 'green' | 'yellow' | 'red';
 export type NativeFeedbackSize = 'sm' | 'md' | 'lg';
@@ -73,11 +74,11 @@ export function mountRouteProgress(host: HTMLElement, initial: NativeRouteProgre
   const controller = createRouteProgressController(initial);
   function render() {
     const state = controller.getSnapshot();
-    root.dataset.position = options.position ?? 'fixed';
-    progress.dataset.tone = options.tone ?? 'accent';
-    progress.setAttribute('aria-label', options.label ?? 'Загрузка страницы');
-    progress.setAttribute('aria-valuenow', String(state.value));
-    progress.style.setProperty('--palm-ui-progress-value', String(state.value / 100));
+    attr(root,'data-position',options.position ?? 'fixed');
+    attr(progress,'data-tone',options.tone ?? 'accent');
+    attr(progress,'aria-label',options.label ?? 'Загрузка страницы');
+    attr(progress,'aria-valuenow',String(state.value));
+    style(progress,'--palm-ui-progress-value',String(state.value / 100));
     if (state.shown) {
       if (progress.parentNode !== root) root.append(progress);
     } else progress.remove();

@@ -1,7 +1,7 @@
 import { type ReadableStore } from '@palmui/core';
 import { progressValue, createSpinnerController, spinnerDuration, type ProgressValueOptions, type ProgressValueState, type SpinnerTimingOptions, type SpinnerState } from './indicators.js';
 import type { NativeFeedbackSize, NativeFeedbackTone } from './binding.js';
-import { feedbackElement as el, feedbackFlag as flag } from './dom-helpers.js';
+import { feedbackElement as el, feedbackFlag as flag, feedbackAttribute as attr, feedbackStyle as style } from './dom-helpers.js';
 
 export type NativeProgressVariant='bar'|'segmented'|'ring';
 export type NativeSpinnerVariant='ring'|'sweeping-arc'|'dots'|'bars'|'pulse'|'orbit'|'spokes';
@@ -54,17 +54,17 @@ export function mountProgress(host:HTMLElement,initial:NativeProgressOptions={})
   const parts:HTMLSpanElement[]=[];
   function render(){
     const variant=options.variant??'bar',indeterminate=state.bounded===undefined;
-    root.dataset.variant=variant;root.dataset.size=options.size??'md';root.dataset.tone=options.tone??'accent';
-    root.setAttribute('aria-label',options.label??'Прогресс');root.setAttribute('aria-valuemax',String(state.limit));
-    if(indeterminate)root.removeAttribute('aria-valuenow');else root.setAttribute('aria-valuenow',String(state.bounded));
+    attr(root,'data-variant',variant);attr(root,'data-size',options.size??'md');attr(root,'data-tone',options.tone??'accent');
+    attr(root,'aria-label',options.label??'Прогресс');attr(root,'aria-valuemax',String(state.limit));
+    attr(root,'aria-valuenow',indeterminate?null:String(state.bounded));
     flag(root,'data-indeterminate',indeterminate);
-    root.style.setProperty('--palm-ui-progress-value',String(state.ratio));
-    if(state.buffered!==undefined)root.style.setProperty('--palm-ui-progress-buffer',String(state.buffered));else root.style.removeProperty('--palm-ui-progress-buffer');
+    style(root,'--palm-ui-progress-value',String(state.ratio));
+    style(root,'--palm-ui-progress-buffer',state.buffered!==undefined?String(state.buffered):null);
     const next=variant==='ring'?'ring':variant==='segmented'&&!indeterminate?'segments':'bar';
     if(layout!==next){layout=next;root.replaceChildren(next==='ring'?svg:track);track.replaceChildren();parts.length=0;if(next==='bar')track.append(fill);}
     if(next==='ring'){
-      if(state.bounded===0)ringFill.setAttribute('opacity','0');else ringFill.removeAttribute('opacity');
-      ringFill.setAttribute('stroke-dasharray',indeterminate?'25 100':state.ratio*100+' 100');
+      attr(ringFill,'opacity',state.bounded===0?'0':null);
+      attr(ringFill,'stroke-dasharray',indeterminate?'25 100':state.ratio*100+' 100');
     }else if(next==='segments'){
       while(parts.length>state.parts)parts.pop()?.remove();
       while(parts.length<state.parts){const part=el(document,'span','palm-ui-progress__segment');parts.push(part);track.append(part);}
@@ -72,7 +72,8 @@ export function mountProgress(host:HTMLElement,initial:NativeProgressOptions={})
     }else{
       if(state.buffered!==undefined){if(buffer.parentNode!==track)track.prepend(buffer);}else buffer.remove();
     }
-    label.textContent=state.percent;attach(root,label,!!options.showValue&&!indeterminate);
+    if(label.textContent!==state.percent)label.textContent=state.percent;
+    attach(root,label,!!options.showValue&&!indeterminate);
   }
   render();host.append(root);
   return {element:root,getSnapshot:()=>state,update(next){if(disposed)return;options={...options,...next};state=progressValue(options);render();},destroy(){if(disposed)return;disposed=true;root.remove();}};
@@ -85,8 +86,8 @@ export function mountSpinner(host:HTMLElement,initial:NativeSpinnerOptions={}):N
   const controller=createSpinnerController(initial);
   function render(){
     if(disposed)return;const next=options.variant??'ring';
-    root.setAttribute('aria-label',options.label??'Загрузка');root.dataset.variant=next;root.dataset.size=options.size??'md';root.dataset.tone=options.tone??'current';
-    root.style.setProperty('--palm-ui-spinner-duration',spinnerDuration(options.speed)+'s');
+    attr(root,'aria-label',options.label??'Загрузка');attr(root,'data-variant',next);attr(root,'data-size',options.size??'md');attr(root,'data-tone',options.tone??'current');
+    style(root,'--palm-ui-spinner-duration',spinnerDuration(options.speed)+'s');
     if(variant!==next){
       variant=next;root.replaceChildren();
       if(next==='ring'||next==='sweeping-arc'){
