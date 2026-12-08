@@ -1,3 +1,4 @@
+import { resolveFeedbackHref } from './model.js';
 /** Internal DOM primitives used by the independent feedback renderers. */
 export function feedbackElement<K extends keyof HTMLElementTagNameMap>(document:Document,tag:K,cls='',value?:string):HTMLElementTagNameMap[K] {
   const node=document.createElement(tag);node.className=cls;if(value!==undefined)node.textContent=value;return node;
@@ -49,9 +50,7 @@ export function feedbackContent(target:HTMLElement,value:FeedbackContent,fallbac
   if(target.textContent!==fallback||target.childElementCount)target.textContent=fallback;
 }
 export function safeFeedbackHref(document:Document,href:string|undefined,media=false):string|undefined {
-  if(!href)return undefined;
-  try {const url=new URL(href,document.baseURI);return (media?['https:','http:','blob:']:['https:','http:','mailto:','tel:']).includes(url.protocol)?href:undefined;}
-  catch{return undefined;}
+  return resolveFeedbackHref(href,document.baseURI,media);
 }
 export function feedbackProgress(document:Document,tone='current'){
   const element=feedbackElement(document,'div','palm-ui-progress');element.dataset.variant='bar';element.dataset.size='sm';element.dataset.tone=tone;

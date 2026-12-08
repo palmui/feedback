@@ -67,3 +67,14 @@ export function notificationCount(count:number,max=99):{unread:number;limit:numb
   const limit=Number.isFinite(max)?Math.max(1,Math.floor(max)):99;
   return {unread,limit,badge:unread>limit?String(limit)+'+':String(unread)};
 }
+
+/** Accept navigable web/contact links and, for media only, object URLs.
+ * The default base supports relative links during SSR; browsers pass their actual base URI.
+ * Return the original string so relative navigation remains relative. */
+export function resolveFeedbackHref(href:string|undefined,baseURL='https://palm.invalid/',media=false):string|undefined {
+  if(!href||!href.trim())return undefined;
+  try {
+    const url=new URL(href,baseURL);
+    return (media?['https:','http:','blob:']:['https:','http:','mailto:','tel:']).includes(url.protocol)?href:undefined;
+  }catch{return undefined;}
+}

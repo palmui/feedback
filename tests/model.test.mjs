@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeConsentSelection,sameConsentCategories,sameConsentSelection,parseConsentSelection,serializeConsentSelection,checklistProgress,toggleChecklistItem,toggleTimelineKey,groupTimelineEvents,tourIndex,tourPosition,tourPadding,notificationCount,createRouteProgressController} from '../dist/index.js';
+import {resolveFeedbackHref,normalizeConsentSelection,sameConsentCategories,sameConsentSelection,parseConsentSelection,serializeConsentSelection,checklistProgress,toggleChecklistItem,toggleTimelineKey,groupTimelineEvents,tourIndex,tourPosition,tourPadding,notificationCount,createRouteProgressController} from '../dist/index.js';
 test('consent restores required categories, ignores removed IDs, respects policy version and malformed storage',()=>{
  const categories=[{id:'necessary',label:'Necessary',required:true},{id:'analytics',label:'Analytics'},{id:'ads',label:'Ads'}];
  assert.deepEqual(normalizeConsentSelection(categories,['analytics','unknown','analytics']),['necessary','analytics']);
@@ -73,4 +73,17 @@ test('reentrant route progress observers cannot create two estimation timers',()
  c.advance(180);
  assert.equal(p.getSnapshot().value,8+(92-8)*.12);assert.equal(c.count(),1);
  p.destroy();assert.equal(c.count(),0);
+});
+
+test('feedback href resolution is consistent on server and browser and rejects executable URL protocols',()=>{
+ for(const href of ['javascript:alert(1)',' JaVaScRiPt:alert(1)','java\tscript:alert(1)','data:text/html,Hello','file:///tmp/test','blob:https://example.com/id',' ','http://[invalid']){
+   assert.equal(resolveFeedbackHref(href),undefined);
+ }
+ for(const href of ['/privacy','./setup','#details','https://example.com/privacy','mailto:help@example.com','tel:+12345678']){
+   assert.equal(resolveFeedbackHref(href),href);
+   assert.equal(resolveFeedbackHref(href,'https://example.com/app/'),href);
+ }
+ assert.equal(resolveFeedbackHref('/privacy','file:///tmp/index.html'),undefined);
+ assert.equal(resolveFeedbackHref('blob:https://example.com/id',undefined,true),'blob:https://example.com/id');
+ assert.equal(resolveFeedbackHref('mailto:help@example.com',undefined,true),undefined);
 });
