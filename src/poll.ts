@@ -33,8 +33,17 @@ export const DEFAULT_POLL_LABELS: Readonly<PollLabels> = Object.freeze({
   results:'Результаты опроса', selected:'Ваш голос', total:'Всего голосов',
   pending:'Отправляем голос…', empty:'Вариантов пока нет',
 });
+/** Every vote target must have a unique ID, shared by both renderers. */
+export function assertPollOptions(options: readonly PollOption[]): void {
+  const ids = new Set<string>();
+  for (const option of options) {
+    if (!option || typeof option.id !== 'string' || ids.has(option.id)) throw new TypeError('Invalid or duplicate poll option ID');
+    ids.add(option.id);
+  }
+}
 /** Exact largest-remainder percentages with deterministic ties in encounter order. */
 export function calculatePollResults(options: readonly PollOption[], selected: string | null = null) {
+  assertPollOptions(options);
   const counts = options.map(({votes=0}) => Number.isSafeInteger(votes) && votes>0 ? BigInt(votes) : 0n);
   const totalExact = counts.reduce((sum,count)=>sum+count,0n);
   const allocations = counts.map((count,index) => {

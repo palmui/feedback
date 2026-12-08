@@ -22,3 +22,9 @@ test('poll prevents voting on results, pending, disabled and selected options',(
   for(const props of [{pending:true},{disabled:true},{showResults:true}])assert.equal(canVoteInPoll(props,null,option),false);
   assert.equal(canVoteInPoll({},'b',option),false);assert.equal(canVoteInPoll({},null,{...option,disabled:true}),false);
 });
+
+test('poll refuses ambiguous option identities in shared calculations',()=>{
+ const duplicate=[{id:'one',label:'One',votes:1},{id:'one',label:'Other',votes:2}];
+ assert.throws(()=>calculatePollResults(duplicate,'one'),TypeError);
+ assert.throws(()=>calculatePollResults(new Array(2)),TypeError);
+});

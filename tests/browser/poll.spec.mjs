@@ -23,3 +23,17 @@ test('controlled vote remains uncommitted; pending and disabled prevent activati
   await page.evaluate(()=>window.api.binding.update({modelValue:'one'}));
   await expect(page.getByRole('group',{name:'Results',exact:true})).toBeFocused();
 });
+
+test('duplicate poll options are rejected atomically without replacing the existing vote controls',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const {binding,options}=window.api;
+   const control=binding.element.querySelector('button');
+   let rejected=false;
+   try{binding.update({options:[options[0],{...options[0],label:'Duplicate'}]})}catch(error){rejected=error instanceof TypeError}
+   return {rejected,same:binding.element.querySelector('button')===control};
+ });
+ expect(result).toEqual({rejected:true,same:true});
+ await page.getByRole('button',{name:'One',exact:true}).click();
+ await expect(page.getByRole('group',{name:'Results',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['change','one'],['vote','one']]);
+});

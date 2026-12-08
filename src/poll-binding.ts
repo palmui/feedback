@@ -1,4 +1,4 @@
-import { calculatePollResults, canVoteInPoll, DEFAULT_POLL_LABELS, type PollOption, type PollOptionSlot, type PollProps } from './poll.js';
+import { assertPollOptions, calculatePollResults, canVoteInPoll, DEFAULT_POLL_LABELS, type PollOption, type PollOptionSlot, type PollProps } from './poll.js';
 
 export interface NativePollOptions extends PollProps {
   onChange?: ((id: string) => void) | undefined;
@@ -15,6 +15,7 @@ export interface NativePollBinding {
 let nextId=0;
 /** The binding owns its fieldset; caller-provided content is rendered as nodes or text. */
 export function mountPoll(host: HTMLElement, initial: NativePollOptions): NativePollBinding {
+  assertPollOptions(initial.options);
   const document=host.ownerDocument;
   const make=<K extends keyof HTMLElementTagNameMap>(tag:K,cls:string):HTMLElementTagNameMap[K]=>{
     const node=document.createElement(tag);node.className=cls;return node;
@@ -92,7 +93,7 @@ export function mountPoll(host: HTMLElement, initial: NativePollOptions): Native
   }
   render();root.addEventListener('click',click);host.append(root);
   return {element:root,get voted(){return voted();},
-    update(next){if(disposed)return;options={...options,...next};render();},
+    update(next){if(disposed)return;const candidate={...options,...next};assertPollOptions(candidate.options);options=candidate;render();},
     destroy(){if(disposed)return;disposed=true;root.removeEventListener('click',click);buttons.clear();byButton.clear();root.remove();},
   };
 }
