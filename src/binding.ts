@@ -229,7 +229,7 @@ export interface NativeCommentSubscriptionBinding {
 export function mountCommentSubscriptionButton(host: HTMLElement, initial: NativeCommentSubscriptionOptions = {}): NativeCommentSubscriptionBinding {
   const document = host.ownerDocument;
   const { button, icon } = iconButton(document, 'palm-ui-button palm-ui-button--ghost palm-ui-button--icon palm-ui-comment-subscription');
-  button.dataset.effect = 'bloom';
+  button.dataset.effect = 'scale-fill';
   let options = { ...initial }, disposed = false;
   let subscribed = Boolean(options.subscribed);
   let glyph: SVGSVGElement | undefined;
