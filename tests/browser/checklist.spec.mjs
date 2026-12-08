@@ -32,3 +32,17 @@ test('floating checklist restores launcher focus and cleanup preserves host',asy
  await root.getByRole('button',{name:'Развернуть'}).click();await expect(root.locator('.palm-ui-setup-checklist__list')).toBeVisible();
  await page.evaluate(()=>{window.api.checklist.destroy();window.api.checklist.destroy();});await expect(root).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('a checklist subscriber can supersede an uncontrolled completion without a stale change event',async({page})=>{
+ const root=page.locator('.palm-ui-setup-checklist');
+ await page.evaluate(()=>{
+   const {checklist}=window.api;let replaced=false;
+   checklist.subscribe(()=>{if(!replaced&&checklist.getSnapshot().completed.includes('team')){replaced=true;checklist.setCompleted([]);}});
+ });
+ await root.getByRole('checkbox',{name:'Team'}).click();
+ await expect(root.getByRole('checkbox',{name:'Team'})).not.toBeChecked();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([]);
+ await root.getByRole('checkbox',{name:'Team'}).click();
+ await expect(root.getByRole('checkbox',{name:'Team'})).toBeChecked();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['team']]);
+});

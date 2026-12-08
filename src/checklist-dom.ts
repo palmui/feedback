@@ -160,7 +160,8 @@ export function mountSetupChecklist<Icon=unknown>(host:HTMLElement,initial:Nativ
   function proposeDismiss(){
     if(options.variant==='floating'){close();return;}
     if(options.dismissible===false||dismissed)return;
-    if(!options.controlledDismissed)setDismissed(true);if(!disposed)options.onDismissedChange?.(true);
+    if(!options.controlledDismissed){setDismissed(true);if(!dismissed)return;}
+    if(!disposed)options.onDismissedChange?.(true);
   }
   function targetRow(target:Element){const node=target.closest('[data-task-id]');return node?rowNodes.get(node):undefined;}
   function click(event:MouseEvent){
@@ -177,12 +178,12 @@ export function mountSetupChecklist<Icon=unknown>(host:HTMLElement,initial:Nativ
     }
   }
   function change(event:Event){
-    if(disposed||dismissed||!(event.target instanceof view!.HTMLInputElement))return;
-    const row=targetRow(event.target);if(!row||row.check!==event.target||row.check.matches(':disabled'))return;
+    if(disposed||dismissed||event.defaultPrevented||!(event.target instanceof view!.HTMLInputElement))return;
+    const row=targetRow(event.target);if(!row||rows.get(row.item.id)!==row||row.check!==event.target||row.check.matches(':disabled'))return;
     const previous=progress,proposed=uniqueKeys(toggleChecklistItem(completed,row.item.id,row.check.checked));
-    if(!options.controlledCompleted)setCompleted(proposed);
+    if(!options.controlledCompleted){setCompleted(proposed);if(disposed||!sameKeys(completed,proposed))return;}
     try{if(!disposed)options.onCompletedChange?.(proposed);}
-    finally{if(!disposed){render();if(previous.count<previous.total&&progress.total>0&&progress.complete)options.onComplete?.();}}
+    finally{if(!disposed){render();if(!disposed&&sameKeys(completed,proposed)&&previous.count<previous.total&&progress.total>0&&progress.complete)options.onComplete?.();}}
   }
   function keydown(event:KeyboardEvent){
     if(disposed||dismissed||event.defaultPrevented||event.isComposing)return;

@@ -31,3 +31,14 @@ test('keyed update, loading and teardown preserve caller children',async({page})
  await page.evaluate(()=>{window.api.timeline.destroy();window.api.timeline.destroy();});
  await expect(page.locator('.palm-ui-timeline')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('timeline subscriber can replace expansion without notifying an obsolete key set',async({page})=>{
+ await page.evaluate(()=>{
+   const {timeline}=window.api;let replaced=false;
+   timeline.subscribe(()=>{if(!replaced&&timeline.getSnapshot().expandedKeys.includes('one')){replaced=true;timeline.setExpandedKeys(['two']);}});
+ });
+ await page.getByRole('button',{name:'First',exact:true}).click();
+ await expect(page.getByRole('button',{name:'First',exact:true})).toHaveAttribute('aria-expanded','false');
+ await expect(page.getByRole('button',{name:'Second',exact:true})).toHaveAttribute('aria-expanded','true');
+ expect(await page.evaluate(()=>window.api.events)).toEqual([]);
+});

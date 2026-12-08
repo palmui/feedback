@@ -150,7 +150,7 @@ export function mountTimeline(host:HTMLElement,initial:NativeTimelineOptions):Na
     if(!row||rows.get(row.item.id)!==row||!expandable(row.item)||!row.title.contains(event.target))return;
     if(event.target.closest('a[href],input,textarea,select,[contenteditable="true"]'))return;
     const proposed=uniqueKeys(toggleTimelineKey(keys,row.item.id));
-    if(!options.controlledExpanded)setExpandedKeys(proposed);
+    if(!options.controlledExpanded){setExpandedKeys(proposed);if(!sameKeys(keys,proposed))return;}
     if(!disposed)options.onExpandedChange?.(proposed);
   }
   try{mounted.add(host);host.append(root);root.addEventListener('click',click);render(true);}
