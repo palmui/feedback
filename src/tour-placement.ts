@@ -1,4 +1,4 @@
-import { createCleanupScope, listenToViewport, viewportBounds } from '@palmui/core';
+import { createCleanupScope, listenToViewport, viewportBounds, type Cleanup } from '@palmui/core';
 import { tourPadding, tourPosition } from './model.js';
 import type { FeedbackRect, TourStep } from './types.js';
 
@@ -37,9 +37,12 @@ export function observeTourPlacement(options:TourPlacementOptions):TourPlacement
   const scope=createCleanupScope(),padding=tourPadding(options.padding??8);
   let frame:number|undefined,target:HTMLElement|null=null,disposed=false,resize:ResizeObserver|undefined;
   let previous:TourPlacement|undefined,initialized=false;
+  let mutation:MutationObserver|undefined,stopViewport:Cleanup|undefined,observedTrees=new Set<ShadowRoot>();
+  const anchored=options.target!==undefined&&options.target!==null&&options.target!=='';
   function resolveTarget(){
     try{
-      const anchor=options.target,value=typeof anchor==='string'?document.querySelector(anchor):typeof anchor==='function'?anchor():anchor;
+      const tree=card.getRootNode() as Document|ShadowRoot;
+      const anchor=options.target,value=typeof anchor==='string'?(tree.querySelector(anchor)??document.querySelector(anchor)):typeof anchor==='function'?anchor():anchor;
       return value instanceof view!.HTMLElement&&value.ownerDocument===document&&value.isConnected&&!surface.contains(value)?value:null;
     }catch{return null;}
   }
@@ -48,6 +51,33 @@ export function observeTourPlacement(options:TourPlacementOptions):TourPlacement
     if(target)resize?.unobserve(target);
     target=next;
     if(next)resize?.observe(next);
+  }
+  function syncTrees(){
+    if(!anchored||disposed)return;
+    const elements=target?[card,target]:[card];
+    const trees=new Set<ShadowRoot>();
+    for(const element of elements){
+      let current:Element|null=element;
+      while(current){
+        const slot:HTMLSlotElement|null=current.assignedSlot;
+        if(slot){current=slot;continue;}
+        const parent:Element|null=current.parentElement;
+        if(parent){current=parent;continue;}
+        const tree=current.getRootNode();
+        if(!('host' in tree))break;
+        const shadow=tree as ShadowRoot;
+        if(trees.has(shadow))break;
+        trees.add(shadow);current=shadow.host;
+      }
+    }
+    if(stopViewport&&trees.size===observedTrees.size&&[...trees].every(tree=>observedTrees.has(tree)))return;
+    stopViewport?.();stopViewport=undefined;
+    mutation?.disconnect();
+    const settings:MutationObserverInit={childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style','id']};
+    if(document.documentElement)mutation?.observe(document.documentElement,settings);
+    for(const tree of trees)mutation?.observe(tree,settings);
+    stopViewport=listenToViewport(view!,schedule,schedule,schedule,elements);
+    observedTrees=trees;
   }
   function visibleRect():DOMRect|undefined{
     if(!target?.isConnected||!target.getClientRects().length)return undefined;
@@ -63,7 +93,7 @@ export function observeTourPlacement(options:TourPlacementOptions):TourPlacement
     if(!card.isConnected||!card.getClientRects().length){emit(undefined);return;}
     const resolved=resolveTarget();
     if(disposed)return;
-    replaceTarget(resolved);
+    replaceTarget(resolved);syncTrees();
     const rect=visibleRect(),viewport=viewportBounds(view!);
     const result=rect?tourPosition(rect,{width:card.offsetWidth,height:card.offsetHeight},viewport,padding):undefined;
     if(!rect||!result){emit(undefined);return;}
@@ -77,22 +107,22 @@ export function observeTourPlacement(options:TourPlacementOptions):TourPlacement
   function destroy(){
     if(disposed)return;disposed=true;
     if(frame!==undefined)view!.cancelAnimationFrame(frame);frame=undefined;
-    scope.dispose();target=null;resize=undefined;
+    try{scope.dispose();}finally{target=null;resize=undefined;mutation=undefined;stopViewport=undefined;observedTrees.clear();}
   }
   try{
     // Do not install any observers for unanchored introductory steps.
-    if(options.target!==undefined&&options.target!==null&&options.target!==''){
+    if(anchored){
       const Resize=view.ResizeObserver;
       if(Resize){const observer=new Resize(schedule);resize=observer;observer.observe(card);scope.add(()=>observer.disconnect());}
       const initialTarget=resolveTarget();
       replaceTarget(initialTarget);
       const Mutation=view.MutationObserver;
-      if(Mutation&&document.documentElement){
-        const observer=new Mutation(records=>{if(records.some(record=>!surface.contains(record.target)))schedule();});
-        observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style','id']});
-        scope.add(()=>observer.disconnect());
+      if(Mutation){
+        mutation=new Mutation(records=>{if(records.some(record=>!surface.contains(record.target)))schedule();});
+        scope.add(()=>mutation?.disconnect());
       }
-      scope.add(listenToViewport(view,schedule,schedule,schedule));
+      scope.add(()=>stopViewport?.());
+      syncTrees();
       const rect=visibleRect(),viewport=viewportBounds(view);
       if(options.scrollIntoView!==false&&rect&&(rect.top<viewport.top||rect.bottom>viewport.top+viewport.height||rect.left<viewport.left||rect.right>viewport.left+viewport.width)){
         initialTarget?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});

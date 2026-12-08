@@ -96,3 +96,33 @@ test('reentrant content renderer and target resolver cannot replace a newer tour
  await page.evaluate(()=>window.api.tour.destroy());
  await expect(page.locator('.palm-ui-tour')).toHaveCount(0);
 });
+
+for (const mode of ['open','closed']) {
+ test('tour placement tracks local selectors, scrolling and replacement in '+mode+' nested shadow roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {observeTourPlacement}=await import('/dist/index.js');
+   const outer=document.createElement('div');outer.style.cssText='position:fixed;top:24px;left:24px;width:300px';document.body.append(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const root=inner.attachShadow({mode}),scroll=document.createElement('div'),space=document.createElement('div'),card=document.createElement('div'),target=document.createElement('button');
+   scroll.style.cssText='height:240px;overflow:auto';space.style.cssText='height:500px;padding-top:100px';card.style.cssText='position:fixed;width:180px;height:80px';target.id='shadow-target';target.textContent='Target';
+   space.append(target);scroll.append(space);root.append(scroll,card);
+   const duplicate=document.createElement('button');duplicate.id='shadow-target';duplicate.style.cssText='position:fixed;top:500px';document.body.append(duplicate);
+   const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   let placement,calls=0;
+   const binding=observeTourPlacement({card,target:'#shadow-target',scrollIntoView:false,onPlacement:next=>{placement=next;calls++}});
+   try{
+    await frames();const local=placement?.target.top===target.getBoundingClientRect().top;
+    const before=placement?.target.top;scroll.scrollTop=25;await frames();
+    const moved=Math.abs(placement?.target.top-before)>10;
+    duplicate.remove();target.remove();await frames();const missing=placement===undefined;
+    const replacement=document.createElement('button');replacement.id='shadow-target';replacement.textContent='Replacement';space.append(replacement);await frames();
+    const replaced=placement?.target.top===replacement.getBoundingClientRect().top;
+    replacement.style.visibility='hidden';await frames();const hidden=placement===undefined;
+    replacement.style.visibility='visible';await frames();const visible=Boolean(placement);
+    binding.destroy();const afterDestroy=calls;scroll.scrollTop=50;replacement.remove();await frames();
+    return {local,moved,missing,replaced,hidden,visible,stopped:calls===afterDestroy};
+   } finally {binding.destroy();outer.remove();duplicate.remove();}
+  },mode);
+  expect(result).toEqual({local:true,moved:true,missing:true,replaced:true,hidden:true,visible:true,stopped:true});
+ });
+}
