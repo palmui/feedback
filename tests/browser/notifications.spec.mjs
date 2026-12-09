@@ -59,9 +59,13 @@ test('adapter owns one notifier and removes only its notifications; destruction 
   const b = page.locator('.notify.palm-ui-notification').filter({ hasText: 'Owned B' });
   await expect(a).toBeVisible();
   await expect(b).toBeVisible();
+  const originalA=await a.elementHandle(),originalB=await b.elementHandle();
+  try{
   await page.evaluate(() => window.api.a.removeAll());
   await expect(a).toHaveCount(0);
+  expect(await originalA.evaluate(node=>node.isConnected)).toBe(false);
   await expect(b).toBeVisible();
+  expect(await b.evaluate((node,initial)=>node===initial,originalB)).toBe(true);
   await page.evaluate(() => window.api.a.show('error', { message: 'Owned A', duration: 0 }));
   await expect(a).toBeVisible();
   const destroyed = await page.evaluate(() => {
@@ -76,7 +80,10 @@ test('adapter owns one notifier and removes only its notifications; destruction 
   expect(destroyed).toEqual(['Notifier is destroyed', 'Notifier is destroyed']);
   await expect(a).toHaveCount(0);
   await expect(b).toBeVisible();
+  expect(await b.evaluate((node,initial)=>node===initial,originalB)).toBe(true);
   await b.getByRole('button', { name: 'Close notification' }).click();
   await expect(b).toHaveCount(0);
+  expect(await originalB.evaluate(node=>node.isConnected)).toBe(false);
   await expect(page.locator('#keep')).toHaveText('Caller content');
+  }finally{await originalA.dispose();await originalB.dispose();}
 });
