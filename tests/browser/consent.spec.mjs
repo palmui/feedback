@@ -5,26 +5,38 @@ test('draft choices are cancellable; required-only consent persists and version 
  await expect(banner).toBeVisible();await expect(banner.locator('a[href]')).toHaveCount(0);
  await banner.getByRole('button',{name:'Settings'}).click();await expect(settings).toBeVisible();
  await expect(settings.getByRole('switch',{name:'Required'})).toBeChecked();await expect(settings.getByRole('switch',{name:'Required'})).toBeDisabled();
- await settings.getByRole('switch',{name:'Analytics'}).check();await page.keyboard.press('Escape');
+ await settings.getByRole('switch',{name:'Analytics'}).check();
+ expect(await page.evaluate(()=>window.api.consent.getSnapshot())).toEqual({selection:null,draft:['required','analytics'],settings:true});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['settings',true]]);
+ expect(await page.evaluate(()=>localStorage.getItem(window.api.key))).toBeNull();
+ await page.keyboard.press('Escape');
  await expect(settings).toBeHidden();await expect(banner.getByRole('button',{name:'Settings'})).toBeFocused();
+ expect(await page.evaluate(()=>window.api.consent.getSnapshot())).toEqual({selection:null,draft:['required'],settings:false});
  expect(await page.evaluate(()=>localStorage.getItem(window.api.key))).toBeNull();
  await banner.getByRole('button',{name:'Settings'}).click();await expect(settings.getByRole('switch',{name:'Analytics'})).not.toBeChecked();
  await settings.getByRole('button',{name:'Save'}).click();await expect(settings).toBeHidden();await expect(banner).toBeHidden();
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(window.api.key)))).toEqual({version:1,value:['required']});
- expect(await page.evaluate(()=>window.api.events.filter(e=>e[0]==='decide'))).toEqual([['decide',['required']]]);
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['settings',true],['settings',false],['settings',true],['change',['required']],['settings',false],['decide',['required']]]);
  await page.evaluate(()=>window.api.remount());await expect(banner).toBeHidden();
+ expect(await page.evaluate(()=>window.api.consent.getSnapshot())).toEqual({selection:['required'],draft:['required'],settings:false});
  await page.evaluate(()=>window.api.consent.update({version:2}));await expect(banner).toBeVisible();
+ expect(await page.evaluate(()=>window.api.consent.getSnapshot())).toEqual({selection:null,draft:['required'],settings:false});
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(window.api.key)))).toEqual({version:1,value:['required']});
 });
 test('controlled selection rejection does not persist or close settings; accepted choice does',async({page})=>{
  await page.evaluate(()=>window.api.consent.update({controlledSelection:true}));
  const banner=page.locator('.palm-ui-cookie-consent');await banner.getByRole('button',{name:'Settings'}).click();
  const settings=page.getByRole('dialog',{name:'Cookies'});await settings.getByRole('switch',{name:'Preferences'}).check();
  await settings.getByRole('button',{name:'Save'}).click();await expect(settings).toBeVisible();
+ await expect(settings.getByRole('switch',{name:'Preferences'})).toBeChecked();
+ expect(await page.evaluate(()=>window.api.consent.getSnapshot())).toEqual({selection:null,draft:['required','prefs'],settings:true});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['settings',true],['change',['required','prefs']]]);
  expect(await page.evaluate(()=>localStorage.getItem(window.api.key))).toBeNull();
- await page.evaluate(()=>window.api.consent.update({onChange:value=>window.api.consent.setSelection(value)}));
+ await page.evaluate(()=>window.api.consent.update({onChange:value=>{window.api.events.push(['change',value]);window.api.consent.setSelection(value)}}));
  await settings.getByRole('button',{name:'Save'}).click();await expect(settings).toBeHidden();
  expect(await page.evaluate(()=>window.api.consent.getSnapshot().selection)).toEqual(['required','prefs']);
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(window.api.key)).value)).toEqual(['required','prefs']);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(window.api.key)))).toEqual({version:1,value:['required','prefs']});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['settings',true],['change',['required','prefs']],['change',['required','prefs']],['settings',false],['decide',['required','prefs']]]);
 });
 test('unavailable storage, duplicate category validation and teardown are isolated',async({page})=>{
  await page.evaluate(()=>window.api.remount({storage:{getItem(){throw Error('denied')},setItem(){throw Error('denied')}}}));
@@ -67,11 +79,39 @@ test('uncontrolled consent superseded by a subscriber is neither notified nor pe
  expect(await page.evaluate(()=>window.api.events.filter(e=>e[0]==='decide'))).toEqual([['decide',['required','prefs','analytics']]]);
 });
 test('storage adapter that changes policy during write does not close or report obsolete consent',async({page})=>{
- await page.evaluate(()=>window.api.remount({storage:{getItem(){return null},setItem(){window.api.consent.update({version:2,selection:null})}}}));
+ await page.evaluate(()=>{
+  window.api.writes=[];
+  window.api.remount({storage:{getItem(){return null},setItem(key,value){window.api.writes.push([key,JSON.parse(value)]);window.api.consent.update({version:2,selection:null})}}});
+ });
  const banner=page.locator('.palm-ui-cookie-consent');
  await banner.getByRole('button',{name:'Settings'}).click();
  const dialog=page.getByRole('dialog',{name:'Cookies'});
+ await dialog.getByRole('switch',{name:'Analytics'}).check();
  await dialog.getByRole('button',{name:'Save'}).click();
  await expect(dialog).toBeVisible();
- expect(await page.evaluate(()=>window.api.events.some(e=>e[0]==='decide'))).toBe(false);
+ expect(await page.evaluate(()=>({writes:window.api.writes,state:window.api.consent.getSnapshot(),events:window.api.events}))).toEqual({
+  writes:[['palm-consent-test',{version:1,value:['required','analytics']}]],
+  state:{selection:null,draft:['required'],settings:true},
+  events:[['settings',true],['change',['required','analytics']]]
+ });
+ await expect(dialog.getByRole('switch',{name:'Analytics'})).not.toBeChecked();
+});
+
+test('controlled settings require acknowledgement before opening and before discarding a draft',async({page})=>{
+ await page.evaluate(()=>window.api.consent.update({controlledSettings:true}));
+ const banner=page.locator('.palm-ui-cookie-consent'),settings=page.getByRole('dialog',{name:'Cookies'}),trigger=banner.getByRole('button',{name:'Settings'});
+ await trigger.click();
+ await expect(settings).toBeHidden();await expect(trigger).toHaveAttribute('aria-expanded','false');
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['settings',true]]);
+ await page.evaluate(()=>window.api.consent.openSettings());
+ await expect(settings).toBeVisible();await settings.getByRole('switch',{name:'Analytics'}).check();
+ await page.keyboard.press('Escape');
+ await expect(settings).toBeVisible();await expect(settings.getByRole('switch',{name:'Analytics'})).toBeChecked();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['settings',true],['settings',false]]);
+ expect(await page.evaluate(()=>window.api.consent.getSnapshot())).toEqual({selection:null,draft:['required','analytics'],settings:true});
+ await page.evaluate(()=>window.api.consent.update({onSettingsChange:open=>{window.api.events.push(['settings',open]);if(open)window.api.consent.openSettings();else window.api.consent.closeSettings();}}));
+ await page.keyboard.press('Escape');await expect(settings).toBeHidden();
+ expect(await page.evaluate(()=>window.api.consent.getSnapshot())).toEqual({selection:null,draft:['required'],settings:false});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['settings',true],['settings',false],['settings',false]]);
+ expect(await page.evaluate(()=>localStorage.getItem(window.api.key))).toBeNull();
 });
