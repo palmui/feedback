@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-palm-theme="midnight">
+<head><meta charset="utf-8"><title>Palm notification adapter</title></head>
+<body><main id="keep">Caller content</main>
+<script type="module">
+import { Notifier } from 'notifys';
+import 'notifys/style.css';
+import '@palmui/tokens/palm.css';
+import '@palmui/styles/index.css';
+import '../../styles/notifications.css';
+import { createPalmNotifier } from '../../dist/notifications.js';
+
+const engineA = new Notifier('bottom-right');
+const engineB = new Notifier('top-left');
+const a = createPalmNotifier(engineA), b = createPalmNotifier(engineB);
+window.api = {
+  a, b, engineA, createPalmNotifier,
+  destroy() { a.destroy(); b.destroy(); },
+};
+document.body.dataset.ready = 'true';
+</script></body></html>
