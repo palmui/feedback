@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/checklist.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('checklist tracks required items, preserves row identity and advances incomplete details',async({page})=>{
  const root=page.locator('.palm-ui-setup-checklist'),team=root.locator('[data-task-id="team"]');

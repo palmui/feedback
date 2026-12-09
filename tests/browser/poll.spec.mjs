@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/poll.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('uncontrolled voting emits once and moves focus to results with exact percentages',async({page})=>{
   const one=page.getByRole('button',{name:'One',exact:true});await one.focus();await page.keyboard.press('Enter');

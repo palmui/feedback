@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/consent.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('draft choices are cancellable; required-only consent persists and version changes reset it',async({page})=>{
  const banner=page.locator('.palm-ui-cookie-consent'),settings=page.getByRole('dialog',{name:'Cookies'});

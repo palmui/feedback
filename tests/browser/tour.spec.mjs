@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/tour.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('tour navigates, highlights a live target, falls back on removal and restores focus',async({page})=>{
  const start=page.getByRole('button',{name:'Start'});await start.click();
