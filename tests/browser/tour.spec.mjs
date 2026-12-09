@@ -58,9 +58,15 @@ test('changing tour padding updates the shared spotlight without changing steps'
   const target=document.getElementById('target').getBoundingClientRect();
   return {left:parseFloat(el.style.left)-target.left,top:parseFloat(el.style.top)-target.top,width:parseFloat(el.style.width)-target.width,height:parseFloat(el.style.height)-target.height};
  });
- await expect.poll(read).toEqual({left:-8,top:-8,width:16,height:16});
+ const error=async padding=>{
+  const actual=await read(),expected={left:-padding,top:-padding,width:padding*2,height:padding*2};
+  return Math.max(...Object.keys(expected).map(key=>Math.abs(actual[key]-expected[key])));
+ };
+ // CSSOM serializes fractional pixel values with limited decimal precision.
+ // The sub-millipixel allowance does not tolerate a layout-pixel regression.
+ await expect.poll(()=>error(8)).toBeLessThan(.001);
  await page.evaluate(()=>window.api.tour.update({spotlightPadding:20}));
- await expect.poll(read).toEqual({left:-20,top:-20,width:40,height:40});
+ await expect.poll(()=>error(20)).toBeLessThan(.001);
  expect(await page.evaluate(()=>window.api.tour.getSnapshot())).toEqual({open:true,step:1,count:3});
  expect(await page.evaluate(()=>window.api.events)).toEqual([['step',1]]);
 });
