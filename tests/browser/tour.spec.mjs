@@ -54,10 +54,15 @@ test('tour restores the next-button focus when back disappears and observes anch
 test('changing tour padding updates the shared spotlight without changing steps',async({page})=>{
  await page.getByRole('button',{name:'Start'}).click();await page.getByRole('button',{name:'Next',exact:true}).click();
  const spotlight=page.locator('.palm-ui-tour__spotlight');await expect(spotlight).toBeVisible();
- const before=await spotlight.evaluate(el=>parseFloat(el.style.width));
+ const read=()=>spotlight.evaluate(el=>{
+  const target=document.getElementById('target').getBoundingClientRect();
+  return {left:parseFloat(el.style.left)-target.left,top:parseFloat(el.style.top)-target.top,width:parseFloat(el.style.width)-target.width,height:parseFloat(el.style.height)-target.height};
+ });
+ await expect.poll(read).toEqual({left:-8,top:-8,width:16,height:16});
  await page.evaluate(()=>window.api.tour.update({spotlightPadding:20}));
- await expect.poll(()=>spotlight.evaluate(el=>parseFloat(el.style.width))).toBeCloseTo(before+24,4);
- expect(await page.evaluate(()=>window.api.tour.getSnapshot().step)).toBe(1);
+ await expect.poll(read).toEqual({left:-20,top:-20,width:40,height:40});
+ expect(await page.evaluate(()=>window.api.tour.getSnapshot())).toEqual({open:true,step:1,count:3});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['step',1]]);
 });
 
 test('tour subscriber may supersede step navigation and reopen after dismissal',async({page})=>{
@@ -111,18 +116,87 @@ for (const mode of ['open','closed']) {
    let placement,calls=0;
    const binding=observeTourPlacement({card,target:'#shadow-target',scrollIntoView:false,onPlacement:next=>{placement=next;calls++}});
    try{
-    await frames();const local=placement?.target.top===target.getBoundingClientRect().top;
+    await frames();
+    const matches=element=>{
+     const r=element.getBoundingClientRect(),p=placement;
+     return !!p&&p.target.left===r.left&&p.target.top===r.top&&p.target.width===r.width&&p.target.height===r.height&&
+      p.spotlight.left===r.left-8&&p.spotlight.top===r.top-8&&p.spotlight.width===r.width+16&&p.spotlight.height===r.height+16;
+    };
+    const local=matches(target)&&placement.target.top!==duplicate.getBoundingClientRect().top;
     const before=placement?.target.top;scroll.scrollTop=25;await frames();
-    const moved=Math.abs(placement?.target.top-before)>10;
+    const moved=scroll.scrollTop===25&&placement?.target.top===before-25&&matches(target);
     duplicate.remove();target.remove();await frames();const missing=placement===undefined;
     const replacement=document.createElement('button');replacement.id='shadow-target';replacement.textContent='Replacement';space.append(replacement);await frames();
-    const replaced=placement?.target.top===replacement.getBoundingClientRect().top;
+    const replaced=matches(replacement);
     replacement.style.visibility='hidden';await frames();const hidden=placement===undefined;
-    replacement.style.visibility='visible';await frames();const visible=Boolean(placement);
-    binding.destroy();const afterDestroy=calls;scroll.scrollTop=50;replacement.remove();await frames();
-    return {local,moved,missing,replaced,hidden,visible,stopped:calls===afterDestroy};
+    replacement.style.visibility='visible';await frames();const visible=matches(replacement);
+    const settled=calls;
+    binding.refresh();binding.schedule();binding.schedule();await frames();
+    const deduplicated=calls===settled;
+    binding.destroy();binding.destroy();const afterDestroy=calls;scroll.scrollTop=50;replacement.remove();binding.refresh();binding.schedule();await frames();
+    return {local,moved,missing,replaced,hidden,visible,deduplicated,stopped:calls===afterDestroy};
    } finally {binding.destroy();outer.remove();duplicate.remove();}
   },mode);
-  expect(result).toEqual({local:true,moved:true,missing:true,replaced:true,hidden:true,visible:true,stopped:true});
+  expect(result).toEqual({local:true,moved:true,missing:true,replaced:true,hidden:true,visible:true,deduplicated:true,stopped:true});
  });
 }
+
+test('controlled finish and skip emit completion only after an acknowledged close',async({page})=>{
+ await page.evaluate(()=>{window.api.tour.update({controlledOpen:true});window.api.tour.start(2);});
+ const dialog=page.getByRole('dialog',{name:'Missing'});
+ await expect(dialog).toBeVisible();
+ const snapshot=()=>page.evaluate(()=>window.api.tour.getSnapshot());
+ await dialog.getByRole('button',{name:'Finish'}).click();await expect(dialog).toBeVisible();
+ expect(await snapshot()).toEqual({open:true,step:2,count:3});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['open',false]]);
+ await dialog.getByRole('button',{name:'Skip'}).click();await expect(dialog).toBeVisible();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['open',false],['open',false]]);
+ await page.evaluate(()=>window.api.tour.update({onOpenChange:open=>{window.api.events.push(['open',open]);window.api.tour.setOpen(open);}}));
+ await dialog.getByRole('button',{name:'Finish'}).click();await expect(dialog).toBeHidden();
+ expect(await snapshot()).toEqual({open:false,step:2,count:3});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['open',false],['open',false],['open',false],'finish']);
+ await page.evaluate(()=>window.api.tour.start(0));
+ const intro=page.getByRole('dialog',{name:'Intro'});
+ await expect(intro).toBeVisible();await intro.getByRole('button',{name:'Skip'}).click();
+ await expect(intro).toBeHidden();
+ expect(await snapshot()).toEqual({open:false,step:0,count:3});
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['open',false],['open',false],['open',false],'finish',['open',false],'skip']);
+});
+
+test('placement releases actual observers and unanchored steps create none',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {observeTourPlacement}=await import('/dist/index.js');
+  const OriginalResize=window.ResizeObserver,OriginalMutation=window.MutationObserver;
+  const allocations=[];
+  function tracked(Original,kind){
+   return class extends Original{
+    constructor(callback){super(callback);this.record={kind,targets:new Set(),disconnects:0};allocations.push(this.record);}
+    observe(target,options){super.observe(target,options);this.record.targets.add(target);}
+    disconnect(){super.disconnect();this.record.disconnects++;this.record.targets.clear();}
+   };
+  }
+  window.ResizeObserver=tracked(OriginalResize,'resize');
+  window.MutationObserver=tracked(OriginalMutation,'mutation');
+  const card=document.createElement('div'),target=document.createElement('button');
+  card.style.cssText='position:fixed;left:200px;top:200px;width:160px;height:80px';
+  target.style.cssText='position:fixed;left:50px;top:50px;width:80px;height:30px';
+  document.body.append(card,target);
+  let unanchored,anchored;
+  const calls=[];
+  try{
+   unanchored=observeTourPlacement({card,target:undefined,onPlacement:value=>calls.push(value)});
+   const noAnchor=allocations.length===0&&calls.length===1&&calls[0]===undefined;
+   unanchored.destroy();
+   anchored=observeTourPlacement({card,target,scrollIntoView:false,onPlacement:value=>calls.push(value)});
+   const live=allocations.some(record=>record.kind==='resize'&&record.targets.has(card)&&record.targets.has(target))&&allocations.some(record=>record.kind==='mutation'&&record.targets.has(document.documentElement));
+   const positioned=!!calls.at(-1)&&calls.at(-1).target.top===50;
+   anchored.destroy();anchored.destroy();
+   const released=allocations.every(record=>record.targets.size===0&&record.disconnects>0);
+   const count=calls.length;
+   target.style.top='80px';anchored.refresh();anchored.schedule();
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return {noAnchor,live,positioned,released,stopped:calls.length===count};
+  }finally{unanchored?.destroy();anchored?.destroy();window.ResizeObserver=OriginalResize;window.MutationObserver=OriginalMutation;card.remove();target.remove();}
+ });
+ expect(result).toEqual({noAnchor:true,live:true,positioned:true,released:true,stopped:true});
+});
