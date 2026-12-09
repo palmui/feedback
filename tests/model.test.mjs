@@ -104,3 +104,41 @@ test('route progress keeps its timer contract when a subscriber throws',()=>{
  assert.equal(p.getSnapshot().shown,false);assert.equal(c.count(),0);
  p.destroy();
 });
+
+test('retired reveal, estimate and hide callbacks cannot change a newer route progress activation',()=>{
+ const jobs=[],observed=[];
+ const p=createRouteProgressController({delay:100,finishDelay:200},(fn,delay)=>{
+  const job={fn,delay,cancelled:0};jobs.push(job);
+  return ()=>{job.cancelled++;};
+ });
+ const stop=p.subscribe(()=>observed.push(p.getSnapshot()));
+ const read=()=>p.getSnapshot();
+ try{
+  p.connect();p.start();
+  assert.equal(jobs.length,1);assert.equal(jobs[0].delay,100);
+  assert.deepEqual(read(),{active:true,shown:false,value:8});
+  p.finish();
+  assert.equal(jobs[0].cancelled,1);
+  p.start();assert.equal(jobs.length,2);
+  const pending=read(),count=observed.length;
+  jobs[0].fn();assert.equal(read(),pending);assert.equal(observed.length,count);assert.equal(jobs.length,2);
+  jobs[1].fn();assert.deepEqual(read(),{active:true,shown:true,value:8});
+  assert.equal(jobs.length,3);assert.equal(jobs[2].delay,180);
+  p.configure({value:40});
+  assert.equal(jobs[2].cancelled,1);
+  const explicit=read();assert.deepEqual(explicit,{active:true,shown:true,value:40});
+  jobs[2].fn();assert.equal(read(),explicit);assert.equal(jobs.length,3);
+  p.finish();assert.deepEqual(read(),{active:false,shown:true,value:100});
+  assert.equal(jobs.length,4);assert.equal(jobs[3].delay,200);
+  p.start();assert.equal(jobs[3].cancelled,1);
+  const resumed=read();assert.deepEqual(resumed,{active:true,shown:true,value:40});
+  jobs[3].fn();assert.equal(read(),resumed);
+  p.finish();assert.equal(jobs.length,5);
+  jobs[4].fn();assert.deepEqual(read(),{active:false,shown:false,value:100});
+  p.start();assert.equal(jobs.length,6);
+  p.destroy();p.destroy();assert.equal(jobs[5].cancelled,1);
+  const last=read(),notifications=observed.length;
+  jobs[5].fn();p.start();p.finish();p.connect();
+  assert.equal(read(),last);assert.equal(observed.length,notifications);assert.equal(jobs.length,6);
+ }finally{stop();p.destroy();}
+});
