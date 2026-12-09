@@ -1,16 +1,24 @@
 import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/indicators.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('progress supports buffered, segmented, ring and indeterminate states without replacing its root',async({page})=>{
- const root=page.getByRole('progressbar',{name:'Progress'});await root.evaluate(el=>el.dataset.identity='stable');
+ const root=page.getByRole('progressbar',{name:'Progress'}),original=await root.elementHandle();
+ try{
  await expect(root).toHaveAttribute('aria-valuenow','35');await expect(root).toContainText('35%');await expect(root.locator('.palm-ui-progress__buffer')).toHaveCount(1);
+ expect(await root.evaluate(el=>[el.style.getPropertyValue('--palm-ui-progress-value'),el.style.getPropertyValue('--palm-ui-progress-buffer')])).toEqual(['0.35','0.7']);
  await page.evaluate(()=>window.api.progress.update({variant:'segmented',segments:10}));
  await expect(root.locator('.palm-ui-progress__segment')).toHaveCount(10);await expect(root.locator('[data-filled]')).toHaveCount(4);
  await page.evaluate(()=>window.api.progress.update({value:null}));await expect(root).not.toHaveAttribute('aria-valuenow');await expect(root).toHaveAttribute('data-indeterminate','true');
  await expect(root.locator('.palm-ui-progress__fill')).toHaveCount(1);await expect(root.locator('.palm-ui-progress__value')).toHaveCount(0);
  await page.evaluate(()=>window.api.progress.update({variant:'ring',value:0}));await expect(root.locator('.palm-ui-progress__ring-fill')).toHaveAttribute('opacity','0');
  await page.evaluate(()=>window.api.progress.update({value:75,max:150}));await expect(root.locator('.palm-ui-progress__ring-fill')).toHaveAttribute('stroke-dasharray','50 100');
- await expect(root).toHaveAttribute('data-identity','stable');await expect(root).toContainText('50%');
- await page.evaluate(()=>window.api.progress.destroy());await expect(root).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
+ expect(await root.evaluate((el,node)=>el===node,original)).toBe(true);
+ await expect(root).toContainText('50%');
+ await expect(root).toHaveAttribute('aria-valuenow','75');await expect(root).toHaveAttribute('aria-valuemax','150');
+ expect(await page.evaluate(()=>window.api.progress.getSnapshot())).toMatchObject({bounded:75,limit:150,ratio:.5,percent:'50%'});
+ await page.evaluate(()=>{window.api.progress.destroy();window.api.progress.destroy();});
+ await expect(root).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
+ expect(await original.evaluate(node=>node.isConnected)).toBe(false);
+ }finally{await original.dispose();}
 });
 test('spinner delay, cosmetic updates, restart and teardown follow a single cancellable timer',async({page})=>{
  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
